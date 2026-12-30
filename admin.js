@@ -91,6 +91,7 @@ async function vOrder(id) {
   if (o.status === 'payment_confirmed') act.push(`<button class="btn" id="st1" data-s="in_progress">بدء التنفيذ</button>`);
   if (['payment_confirmed', 'in_progress'].includes(o.status)) act.push(`<button class="btn" id="st2" data-s="completed" style="margin-top:8px">تم التنفيذ</button>`);
   if (!['completed', 'cancelled'].includes(o.status)) act.push(`<button class="btn r" id="st3" data-s="cancelled" style="margin-top:8px">إلغاء الطلب</button>`);
+  let DL = null; try { const { data: dv } = await SB.rpc('order_delivery', { p_order: id }); DL = dv && dv[0]; } catch (e) {}
   app.innerHTML = `${head('تفاصيل الطلب', '#/orders')}
   <div class="card"><div class="kv"><span>رقم الطلب</span><span>${num(o.order_no)}</span></div><div class="kv"><span>الحالة</span><span>${badge(o.status)}</span></div>
   <div class="kv"><span>الخدمة</span><span>${esc(o.service_name_ar)}</span></div><div class="kv"><span>الباقة</span><span>${esc(o.package_name_ar)}</span></div>
@@ -99,10 +100,16 @@ async function vOrder(id) {
   <div class="card"><b>العميل</b><div class="kv"><span>الاسم</span><span>${esc(u?.full_name)}</span></div><div class="kv"><span>الهاتف</span><span>${num(u?.phone)}</span></div><div class="kv"><span>البريد</span><span class="ltr">${esc(u?.email)}</span></div></div>
   ${fv.length ? `<div class="card"><b>بيانات الطلب</b>${fv.map(([k, v]) => `<div class="kv"><span>${esc(k)}</span><span class="ltr">${esc(v)}</span></div>`).join('')}</div>` : ''}
   <div class="card"><b>إثبات الدفع</b>${rurl ? `<a href="${esc(rurl)}" target="_blank"><img class="recv" src="${esc(rurl)}" style="margin-top:8px"></a><div class="kv"><span>رقم العملية</span><span>${num(o.payment_ref || '-')}</span></div>` : '<div class="empty">لم يرفع العميل إثبات الدفع بعد</div>'}</div>
+  ${(SVCS.find((x) => x.id == o.service_id) || {}).delivery_required ? `<div class="card"><b>بيانات التسليم للعميل</b>${DL ? `<div class="kv"><span>المحفوظ الآن</span><span class="ltr">${esc(DL.account)} / ${esc(DL.password)}</span></div>` : '<div class="sub">لم تُحفظ بيانات تسليم بعد</div>'}
+  <input class="in ltr" id="dacc" placeholder="الحساب أو الإيميل المسلَّم" value="${DL ? esc(DL.account) : ''}">
+  <input class="in ltr" id="dpw" placeholder="كلمة المرور المسلَّمة" value="${DL ? esc(DL.password) : ''}">
+  <button class="btn" id="dsave">حفظ بيانات التسليم</button>
+  <div class="sub" style="margin-top:8px">تظهر للعميل داخل طلباتي فقط. لا يمكن لأي زائر أو مستخدم آخر قراءتها.</div></div>` : ''}
   <div class="card"><b>سجل الطلب</b>${(lg || []).map((l) => `<div class="kv"><span>${ACTS[l.action] || l.action}</span><span>${num(dt(l.created_at))}</span></div>`).join('') || '<div class="empty">لا توجد عمليات</div>'}</div>
   ${act.join('')}<button class="btn r" id="odel" style="margin-top:8px">حذف الطلب نهائياً</button>`;
   $('#odel').onclick = async () => { if (!confirm('حذف الطلب ' + o.order_no + ' نهائياً مع إشعاراته وإثبات الدفع؟ لا يمكن التراجع.')) return; const { data: rp, error } = await SB.rpc('admin_delete_order', { p_id: id }); if (error) return toast(error.message, true); if (rp) await SB.storage.from('receipts').remove([rp]); toast('تم حذف الطلب'); location.hash = '#/orders'; };
   const run = async (fn, m) => { const { error } = await fn(); if (error) return toast(error.message, true); toast(m); flushPush(); vOrder(id); };
+  if ($('#dsave')) $('#dsave').onclick = async () => { const ac = $('#dacc').value.trim(), pw = $('#dpw').value; if (!ac || !pw) return toast('اكتب الحساب وكلمة المرور', true); await run(() => SB.rpc('admin_set_delivery', { p_order: id, p_account: ac, p_password: pw }), 'تم حفظ بيانات التسليم'); };
   if ($('#ok')) $('#ok').onclick = () => confirm('تأكيد استلام المبلغ وبدء مدة الـ 24 ساعة؟') && run(() => SB.rpc('admin_confirm_payment', { p_order: id }), 'تم تأكيد الدفع');
   if ($('#no')) $('#no').onclick = () => { const n = prompt('سبب الرفض (يظهر للعميل)'); if (n !== null) run(() => SB.rpc('admin_reject_payment', { p_order: id, p_note: n }), 'تم رفض الإثبات'); };
   ['st1', 'st2', 'st3'].forEach((k) => $('#' + k) && ($('#' + k).onclick = () => confirm('تأكيد تغيير الحالة؟') && run(() => SB.rpc('admin_set_status', { p_order: id, p_status: $('#' + k).dataset.s }), 'تم تحديث الحالة')));
@@ -124,6 +131,7 @@ async function vSvc(id) {
   <label class="lbl">القسم</label><select class="in" id="ct">${CATS.map((c) => `<option value="${c.id}" ${c.id === s.category_id ? 'selected' : ''}>${esc(c.name_ar)}</option>`).join('')}</select>
   <label class="chk"><input type="checkbox" id="ac" ${s.active ? 'checked' : ''}> الخدمة ظاهرة للعملاء</label>
   <label class="chk"><input type="checkbox" id="ft" ${s.featured ? 'checked' : ''}> ضمن العروض المميزة</label>
+  <label class="chk"><input type="checkbox" id="dv" ${s.delivery_required ? 'checked' : ''}> تسليم حساب وباسورد (يظهر للعميل بعد التنفيذ)</label>
   <button class="btn" id="sv" style="margin-top:12px">حفظ</button></div>
   <div class="card" id="fcard"><b style="font-size:14px">بيانات يطلبها المتجر من العميل عند الطلب</b><div class="sub" style="margin:4px 0 8px">مثل البريد أو رقم الخط. تظهر في التطبيق والموقع.</div><div id="flist"></div><button class="btn s o" id="addF" type="button">${ic('plus', 18)} إضافة حقل</button><button class="btn" id="svF" type="button" style="margin-top:12px">حفظ الحقول</button></div>
   <div class="sec"><b>الباقات</b></div>
@@ -157,7 +165,7 @@ async function vSvc(id) {
   drawF();
   $('#addF').onclick = () => { drawF.rd(); FL.push({ key: 'f' + Date.now().toString(36), type: 'text', label_ar: '', required: true }); drawF(); };
   $('#svF').onclick = async () => { drawF.rd(); if (FL.some((f) => !String(f.label_ar).trim())) return toast('اكتب اسم لكل حقل', true); const out = FL.map((f) => ({ key: f.key, type: f.type, label_ar: String(f.label_ar).trim(), required: !!f.required })); const { error } = await SB.from('services').update({ fields: out }).eq('id', id); toast(error ? error.message : 'تم حفظ الحقول', !!error); };
-  $('#sv').onclick = async () => { const { error } = await SB.from('services').update({ name_ar: $('#na').value, name_en: $('#ne').value, description_ar: $('#ds').value, category_id: +$('#ct').value, active: $('#ac').checked, featured: $('#ft').checked }).eq('id', id); toast(error ? error.message : 'تم الحفظ', !!error); };
+  $('#sv').onclick = async () => { const { error } = await SB.from('services').update({ name_ar: $('#na').value, name_en: $('#ne').value, description_ar: $('#ds').value, category_id: +$('#ct').value, active: $('#ac').checked, featured: $('#ft').checked, delivery_required: $('#dv').checked }).eq('id', id); toast(error ? error.message : 'تم الحفظ', !!error); };
   $$('.psv').forEach((b) => (b.onclick = async () => { const c = b.closest('[data-p]'), v = {}; $$('[data-f]', c).forEach((i) => (v[i.dataset.f] = i.type === 'checkbox' ? i.checked : (i.dataset.f === 'name_ar' || i.dataset.f === 'name_en') ? i.value : i.value === '' ? null : +i.value)); const { error } = await SB.from('packages').update(v).eq('id', c.dataset.p); toast(error ? error.message : 'تم حفظ الباقة', !!error); }));
   $$('.pdk').forEach((b) => (b.onclick = async () => { const c = b.closest('[data-p]'); if (!confirm('حذف هذه الباقة نهائياً؟ لو عليها طلبات قديمة اخفِها بدل الحذف.')) return; const { error } = await SB.from('packages').delete().eq('id', c.dataset.p); if (error) return toast('تعذر الحذف (عليها طلبات). اخفِ الباقة بدلاً من ذلك', true); toast('تم حذف الباقة'); vSvc(id); }));
   $('#addP').onclick = async () => { const n = prompt('اسم الباقة'); const pr = +prompt('السعر بالجنيه المصري'); if (!n || !(pr >= 0)) return; const { error } = await SB.from('packages').insert({ service_id: +id, name_ar: n, price: pr }); if (error) return toast(error.message, true); vSvc(id); };
