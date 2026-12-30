@@ -69,9 +69,11 @@ async function vOrders() {
   nav('orders'); loading();
   const { data } = await SB.from('orders').select('id,order_no,status,total,created_at,service_name_ar,package_name_ar').order('created_at', { ascending: false });
   const fl = [['all', 'الكل'], ['proof_submitted', 'مراجعة الدفع'], ['awaiting_payment', 'بانتظار الدفع'], ['payment_confirmed', 'تم تأكيد الدفع'], ['in_progress', 'جاري التنفيذ'], ['completed', 'مكتمل'], ['cancelled', 'ملغي']];
+  let UNR = {};
+  try { const { data: ur } = await SB.rpc('order_msg_unread_admin'); (ur || []).forEach((r) => (UNR[r.order_id] = Number(r.unread))); } catch (e) {}
   const draw = () => {
     const L = (data || []).filter((o) => OFILT === 'all' || o.status === OFILT);
-    $('#ol').innerHTML = L.map(orderRow).join('') || '<div class="empty">لا توجد طلبات</div>';
+    $('#ol').innerHTML = L.map((o) => orderRow(o).replace('</div></a>', (UNR[o.id] ? '<span class="msgdot" title="رسائل غير مقروءة"></span>' : '') + '</div></a>')).join('') || '<div class="empty">لا توجد طلبات</div>';
   };
   app.innerHTML = `${head('الطلبات')}<div class="search">${ic('search', 18)}<input id="q" placeholder="ابحث برقم الطلب"></div><div class="flt">${fl.map(([k, l]) => `<button data-k="${k}" class="${OFILT === k ? 'on' : ''}">${l}</button>`).join('')}</div><div id="ol"></div>`;
   $$('.flt button').forEach((b) => (b.onclick = () => { OFILT = b.dataset.k; $$('.flt button').forEach((x) => x.classList.toggle('on', x === b)); draw(); }));
@@ -105,10 +107,19 @@ async function vOrder(id) {
   <input class="in ltr" id="dpw" placeholder="كلمة المرور المسلَّمة" value="${DL ? esc(DL.password) : ''}">
   <button class="btn" id="dsave">حفظ بيانات التسليم</button>
   <div class="sub" style="margin-top:8px">تظهر للعميل داخل طلباتي فقط. لا يمكن لأي زائر أو مستخدم آخر قراءتها.</div></div>` : ''}
+  <div class="card"><b>محادثة الطلب</b><div class="sub" style="margin:4px 0 6px">رسائل مع العميل حول هذا الطلب. تُغلق بعد 7 أيام من التنفيذ.</div>
+  <div id="msgs" class="msgs"><div class="sub">جارٍ التحميل…</div></div>
+  <div class="sw" style="margin-top:10px"><input class="in" id="mbody" placeholder="اكتب رسالة للعميل…" autocomplete="off"><button class="btn s" id="msend" type="button">إرسال</button></div>
+  <div class="sw" style="margin-top:8px;flex-wrap:wrap;gap:6px">${['الطلب ناقص بيانات','الخدمة مش متاحة دلوقتي','تم التنفيذ','محتاج صورة إيصال أوضح'].map((q) => `<button class="btn s o qr" type="button" data-q="${q}">${q}</button>`).join('')}</div></div>
   <div class="card"><b>سجل الطلب</b>${(lg || []).map((l) => `<div class="kv"><span>${ACTS[l.action] || l.action}</span><span>${num(dt(l.created_at))}</span></div>`).join('') || '<div class="empty">لا توجد عمليات</div>'}</div>
   ${act.join('')}<button class="btn r" id="odel" style="margin-top:8px">حذف الطلب نهائياً</button>`;
   $('#odel').onclick = async () => { if (!confirm('حذف الطلب ' + o.order_no + ' نهائياً مع إشعاراته وإثبات الدفع؟ لا يمكن التراجع.')) return; const { data: rp, error } = await SB.rpc('admin_delete_order', { p_id: id }); if (error) return toast(error.message, true); if (rp) await SB.storage.from('receipts').remove([rp]); toast('تم حذف الطلب'); location.hash = '#/orders'; };
   const run = async (fn, m) => { const { error } = await fn(); if (error) return toast(error.message, true); toast(m); flushPush(); vOrder(id); };
+  const loadMsgs = async () => { const { data } = await SB.rpc('order_msg_list', { p_order: id }); const box = $('#msgs'); if (!box) return; box.innerHTML = (data || []).map((m) => `<div class="msg ${m.sender_role === 'admin' ? 'me' : ''}">${esc(m.body)}<small>${num(dt(m.created_at))}</small></div>`).join('') || '<div class="sub">لا توجد رسائل بعد</div>'; box.scrollTop = box.scrollHeight; };
+  loadMsgs();
+  const sendMsg = async () => { const v = $('#mbody').value.trim(); if (!v) return; $('#msend').disabled = true; const { error } = await SB.rpc('order_msg_send', { p_order: id, p_body: v }); $('#msend').disabled = false; if (error) return toast(/thread_closed/.test(error.message) ? 'انتهت مدة المحادثة' : 'تعذر الإرسال', true); $('#mbody').value = ''; loadMsgs(); };
+  if ($('#msend')) $('#msend').onclick = sendMsg;
+  $$('.qr').forEach((b) => (b.onclick = () => { $('#mbody').value = b.dataset.q; sendMsg(); }));
   if ($('#dsave')) $('#dsave').onclick = async () => { const ac = $('#dacc').value.trim(), pw = $('#dpw').value; if (!ac || !pw) return toast('اكتب الحساب وكلمة المرور', true); await run(() => SB.rpc('admin_set_delivery', { p_order: id, p_account: ac, p_password: pw }), 'تم حفظ بيانات التسليم'); };
   if ($('#ok')) $('#ok').onclick = () => confirm('تأكيد استلام المبلغ وبدء مدة الـ 24 ساعة؟') && run(() => SB.rpc('admin_confirm_payment', { p_order: id }), 'تم تأكيد الدفع');
   if ($('#no')) $('#no').onclick = () => { const n = prompt('سبب الرفض (يظهر للعميل)'); if (n !== null) run(() => SB.rpc('admin_reject_payment', { p_order: id, p_note: n }), 'تم رفض الإثبات'); };
