@@ -38,7 +38,8 @@ async function boot() {
   const p = await myProfile();
   if (!p) return viewLogin();
   if (p.role !== 'admin') { await SB.auth.signOut(); viewLogin(); return toast('هذا الحساب ليس حساب مشرف', true); }
-  ME = p; await loadCat(); route();
+  if (document.getElementById('admsearch')) document.getElementById('admsearch').hidden = false;
+  ME = p; await loadCat(); ensureSearch(); route();
   if (window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform()) enablePush(true).catch(() => {});
 }
 
@@ -50,7 +51,8 @@ async function vDash() {
   const c = (f) => L.filter(f).length;
   const rev = L.filter((x) => ['payment_confirmed', 'in_progress', 'completed'].includes(x.status)).reduce((a, x) => a + Number(x.total), 0);
   app.innerHTML = `<div class="top"><button class="ib" id="out">${ic('out')}</button><img class="logo" src="logo.png"></div><h1>لوحة التحكم</h1><p class="sub">أهلاً ${esc(ME.full_name)}</p>
-  <div class="stats" style="margin-top:12px">
+  <div class="sec"><b>نظرة سريعة</b></div>
+  <div class="stats" style="margin-top:6px">
   <div class="st"><small>طلبات اليوم</small><b>${num(c((x) => new Date(x.created_at).toDateString() === today))}</b></div>
   <div class="st w"><small>تنتظر مراجعة الدفع</small><b>${num(c((x) => x.status === 'proof_submitted'))}</b></div>
   <div class="st"><small>جاري التنفيذ</small><b>${num(c((x) => ['payment_confirmed', 'in_progress'].includes(x.status)))}</b></div>
@@ -377,6 +379,36 @@ async function vAudit() {
   app.innerHTML = `${head('سجل العمليات', '#/settings')}` + ((data || []).map((l) => `<div class="card"><b>${ACTS[l.action] || l.action}</b><div class="kv"><span>الطلب</span><span>${num(m[l.order_id] || '-')}</span></div><div class="kv"><span>الوقت</span><span>${num(dt(l.created_at))}</span></div></div>`).join('') || '<div class="empty">لا توجد عمليات بعد</div>');
 }
 
+// ---------- global search ----------
+const STATIC_PAGES = [['#/orders', 'الطلبات', 'orders'], ['#/services', 'الخدمات والباقات', 'tag'], ['#/customers', 'العملاء', 'users'], ['#/settings', 'الإعدادات والبانرات', 'gear'], ['#/promos', 'أكواد الخصم', 'tag'], ['#/audit', 'سجل العمليات', 'chart'], ['#/notify', 'الإشعارات', 'bell'], ['#/update', 'تنبيه تحديث التطبيق', 'bell'], ['#/cats', 'القوائم والأقسام', 'orders'], ['#/dash', 'الرئيسية', 'chart']];
+function ensureSearch() {
+  if (document.getElementById('admsearch')) { document.getElementById('admsearch').hidden = false; return; }
+  const d = document.createElement('div'); d.id = 'admsearch';
+  d.innerHTML = `<div class="as-in"><span class="as-ic">${ic('search', 18)}</span><input id="asq" placeholder="ابحث عن طلب، خدمة، عميل، أو إعداد…" autocomplete="off"><button type="button" id="asx" class="as-x" aria-label="إغلاق البحث">✕</button></div><div id="asr" class="as-res" hidden></div>`;
+  document.body.appendChild(d);
+  const q = d.querySelector('#asq'), r = d.querySelector('#asr');
+  let t = null;
+  q.oninput = () => { clearTimeout(t); const v = q.value.trim(); if (!v) { r.hidden = true; r.innerHTML = ''; return; } t = setTimeout(() => doSearch(v, r), 220); };
+  q.onfocus = () => { if (q.value.trim()) r.hidden = false; };
+  d.querySelector('#asx').onclick = () => { q.value = ''; r.hidden = true; r.innerHTML = ''; q.blur(); };
+}
+async function doSearch(v, r) {
+  const out = [];
+  STATIC_PAGES.filter(([, l]) => l.includes(v)).forEach(([h, l, i]) => out.push({ h, l, s: 'صفحة', i }));
+  try {
+    const [o, s, c] = await Promise.all([
+      SB.from('orders').select('id,order_no,service_name_ar,status').or(`order_no.ilike.%${v}%,service_name_ar.ilike.%${v}%`).limit(6),
+      SB.from('services').select('id,name_ar,name_en').or(`name_ar.ilike.%${v}%,name_en.ilike.%${v}%`).limit(5),
+      SB.from('profiles').select('id,full_name,phone').eq('role', 'customer').or(`full_name.ilike.%${v}%,phone.ilike.%${v}%`).limit(5)
+    ]);
+    (o.data || []).forEach((x) => out.push({ h: '#/order/' + x.id, l: x.order_no + ' — ' + (x.service_name_ar || ''), s: 'طلب', i: 'orders' }));
+    (s.data || []).forEach((x) => out.push({ h: '#/svc/' + x.id, l: x.name_ar, s: 'خدمة', i: 'tag' }));
+    (c.data || []).forEach((x) => out.push({ h: '#/customers', l: (x.full_name || '') + ' — ' + (x.phone || ''), s: 'عميل', i: 'users' }));
+  } catch (e) {}
+  r.hidden = false;
+  r.innerHTML = out.length ? out.slice(0, 12).map((x) => `<a class="as-row" href="${x.h}"><span class="as-t">${ic(x.i, 16)}</span><span class="as-l">${esc(x.l)}</span><span class="as-s">${x.s}</span></a>`).join('') : '<div class="empty">لا توجد نتائج</div>';
+  r.querySelectorAll('a').forEach((a) => (a.onclick = () => { r.hidden = true; const q = document.getElementById('asq'); if (q) q.value = ''; }));
+}
 function route() {
   if (!ME) return viewLogin();
   const p = (location.hash.replace(/^#/, '') || '/dash').split('/').filter(Boolean);
