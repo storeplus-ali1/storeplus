@@ -5,7 +5,7 @@ let ME = null, CATS = [], SVCS = [], PKGS = [];
 const TYPES = { new_offer: 'عرض جديد', new_service: 'خدمة جديدة', discount: 'خصم', important: 'تنبيه مهم' };
 const ACTS = { order_created: 'إنشاء الطلب', proof_submitted: 'رفع إثبات الدفع', payment_confirmed: 'تأكيد الدفع', payment_rejected: 'رفض إثبات الدفع', status_in_progress: 'بدء التنفيذ', status_completed: 'إكمال الطلب', status_cancelled: 'إلغاء الطلب', order_deleted: 'حذف طلب', broadcast_deleted: 'حذف إشعار', service_deleted: 'حذف خدمة', notifications_cleared: 'مسح كل الإشعارات', customer_banned: 'حظر عميل', customer_unbanned: 'إلغاء حظر عميل', customer_deleted: 'حذف عميل', customer_password_reset: 'تغيير كلمة مرور عميل', customer_created: 'إنشاء حساب عميل', customer_discount_set: 'تعديل خصم عميل' };
 function nav(a) {
-  const t = [['dash', 'الرئيسية', 'chart'], ['orders', 'الطلبات', 'orders'], ['services', 'الخدمات', 'tag'], ['cats', 'القوائم', 'orders'], ['customers', 'العملاء', 'users'], ['notify', 'الإشعارات', 'bell'], ['settings', 'الإعدادات', 'gear']];
+  const t = [['dash', 'الرئيسية', 'chart'], ['orders', 'الطلبات', 'orders'], ['tickets', 'الشكاوى', 'support'], ['services', 'الخدمات', 'tag'], ['cats', 'القوائم', 'orders'], ['customers', 'العملاء', 'users'], ['notify', 'الإشعارات', 'bell'], ['settings', 'الإعدادات', 'gear']];
   $('#nav').hidden = !ME;
   $('#nav').innerHTML = t.map(([k, l, i]) => `<a href="#/${k}" class="${a === k ? 'on' : ''}">${ic(i)}<span>${l}</span></a>`).join('');
 }
@@ -57,14 +57,15 @@ async function vDash() {
   app.innerHTML = `<div class="top"><button class="ib" id="out">${ic('out')}</button><img class="logo" src="logo.png"></div><h1>لوحة التحكم</h1><p class="sub">أهلاً ${esc(ME.full_name)}</p>
   <div class="sec"><b>نظرة سريعة</b></div>
   <div class="stats" style="margin-top:6px">
-  <div class="st"><small>طلبات اليوم</small><b>${num(c((x) => new Date(x.created_at).toDateString() === today))}</b></div>
-  <div class="st w"><small>تنتظر مراجعة الدفع</small><b>${num(c((x) => x.status === 'proof_submitted'))}</b></div>
-  <div class="st"><small>جاري التنفيذ</small><b>${num(c((x) => ['payment_confirmed', 'in_progress'].includes(x.status)))}</b></div>
-  <div class="st g"><small>مكتملة</small><b>${num(c((x) => x.status === 'completed'))}</b></div>
-  <div class="st"><small>إجمالي المبيعات المؤكدة</small><b style="font-size:16px">${money(rev)}</b></div>
-  <div class="st g"><small>إجمالي الربح</small><b style="font-size:16px">${money(profitKnown)}</b></div>
+  <a class="st" href="#/orders/today"><small>طلبات اليوم</small><b>${num(c((x) => new Date(x.created_at).toDateString() === today))}</b></a>
+  <a class="st w" href="#/orders/proof_submitted"><small>تنتظر مراجعة الدفع</small><b>${num(c((x) => x.status === 'proof_submitted'))}</b></a>
+  <a class="st" href="#/orders/in_progress"><small>جاري التنفيذ</small><b>${num(c((x) => ['payment_confirmed', 'in_progress'].includes(x.status)))}</b></a>
+  <a class="st g" href="#/orders/completed"><small>مكتملة</small><b>${num(c((x) => x.status === 'completed'))}</b></a>
+  <a class="st w" href="#/orders/unfulfilled"><small>لسه متسلّمتش</small><b>${num(c((x) => ['awaiting_payment', 'proof_submitted', 'payment_confirmed', 'in_progress'].includes(x.status)))}</b></a>
+  <a class="st" href="#/orders"><small>إجمالي المبيعات المؤكدة</small><b style="font-size:16px">${money(rev)}</b></a>
+  <a class="st g" href="#/orders"><small>إجمالي الربح</small><b style="font-size:16px">${money(profitKnown)}</b></a>
   ${unknownCount ? `<div class="st" style="grid-column:1/-1"><small>${num(unknownCount)} طلب من غير سعر تكلفة محدّد — الربح محسوب على الطلبات اللي ليها تكلفة فقط</small><b style="font-size:13px;color:#8fa6d4">غير معروف</b></div>` : ''}
-  <div class="st"><small>العملاء</small><b>${num(cu || 0)}</b></div></div>
+  <a class="st" href="#/customers"><small>العملاء</small><b>${num(cu || 0)}</b></a></div>
   <div class="sec"><b>أحدث الطلبات</b><a href="#/orders">عرض الكل</a></div>
   ${L.slice(0, 5).map(orderRow).join('') || '<div class="empty">لا توجد طلبات بعد</div>'}
   <div class="sec"><b>سجل العمليات</b><a href="#/audit">عرض الكل</a></div>`;
@@ -73,14 +74,15 @@ async function vDash() {
 const orderRow = (o) => `<a class="row" href="#/order/${o.id}"><div class="t"><b>${num(o.order_no)}</b><em>${esc(o.service_name_ar)} - ${esc(o.package_name_ar)}</em></div><div class="p">${money(o.total)}<br>${badge(o.status)}</div></a>`;
 
 let OFILT = 'all';
-async function vOrders() {
+async function vOrders(f) { if (f) OFILT = f;
   nav('orders'); loading();
   const { data } = await SB.from('orders').select('id,order_no,status,total,created_at,service_name_ar,package_name_ar').order('created_at', { ascending: false });
   const fl = [['all', 'الكل'], ['proof_submitted', 'مراجعة الدفع'], ['awaiting_payment', 'بانتظار الدفع'], ['payment_confirmed', 'تم تأكيد الدفع'], ['in_progress', 'جاري التنفيذ'], ['completed', 'مكتمل'], ['cancelled', 'ملغي']];
   let UNR = {};
   try { const { data: ur } = await SB.rpc('order_msg_unread_admin'); (ur || []).forEach((r) => (UNR[r.order_id] = Number(r.unread))); } catch (e) {}
   const draw = () => {
-    const L = (data || []).filter((o) => OFILT === 'all' || o.status === OFILT);
+    const today = new Date().toDateString();
+    const L = (data || []).filter((o) => OFILT === 'all' ? true : OFILT === 'today' ? new Date(o.created_at).toDateString() === today : OFILT === 'unfulfilled' ? ['awaiting_payment', 'proof_submitted', 'payment_confirmed', 'in_progress'].includes(o.status) : o.status === OFILT);
     $('#ol').innerHTML = L.map((o) => orderRow(o).replace('</div></a>', (UNR[o.id] ? '<span class="msgdot" title="رسائل غير مقروءة"></span>' : '') + '</div></a>')).join('') || '<div class="empty">لا توجد طلبات</div>';
   };
   app.innerHTML = `${head('الطلبات')}<div class="search">${ic('search', 18)}<input id="q" placeholder="ابحث برقم الطلب"></div><div class="flt">${fl.map(([k, l]) => `<button data-k="${k}" class="${OFILT === k ? 'on' : ''}">${l}</button>`).join('')}</div><div id="ol"></div>`;
@@ -134,6 +136,18 @@ async function vOrder(id) {
   ['st1', 'st2', 'st3'].forEach((k) => $('#' + k) && ($('#' + k).onclick = () => confirm('تأكيد تغيير الحالة؟') && run(() => SB.rpc('admin_set_status', { p_order: id, p_status: $('#' + k).dataset.s }), 'تم تحديث الحالة')));
 }
 
+async function vTickets() {
+  nav('tickets'); loading();
+  const { data } = await SB.rpc('admin_tickets');
+  app.innerHTML = `${head('الشكاوى والاستفسارات')}` + ((data || []).map((t) => `<a class="row" href="#/ticket/${t.id}"><div class="t"><b>${esc(t.name || 'عميل')}${Number(t.unread) > 0 ? '<span class="msgdot"></span>' : ''}</b><em>${esc((t.last_body || '').slice(0, 60))}</em><span class="sub">${num(t.phone)} · ${num(dt(t.updated_at))}</span></div></a>`).join('') || '<div class="empty">لا توجد شكاوى</div>');
+}
+async function vTicket(id) {
+  nav('tickets');
+  const { data } = await SB.rpc('ticket_msgs', { p_ticket: id });
+  app.innerHTML = `${head('الشكوى', '#/tickets')}<div class="card"><div id="msgs" class="msgs">${(data || []).map((m) => `<div class="msg ${m.sender_role === 'admin' ? 'me' : ''}">${esc(m.body)}<small>${num(dt(m.created_at))}</small></div>`).join('') || '<div class="sub">لا توجد رسائل</div>'}</div>
+  <div class="sw" style="margin-top:10px"><input class="in" id="tb" placeholder="اكتب ردك للعميل…" autocomplete="off"><button class="btn s" id="ts" type="button">إرسال</button></div></div>`;
+  const b = $('#ts'); if (b) b.onclick = async () => { const v = $('#tb').value.trim(); if (!v) return; b.disabled = true; const { error } = await SB.rpc('admin_ticket_reply', { p_ticket: id, p_body: v }); b.disabled = false; if (error) return toast('تعذر الإرسال', true); flushPush(); vTicket(id); };
+}
 async function vServices() {
   nav('services'); await loadCat();
   app.innerHTML = `${head('الخدمات والباقات')}<button class="btn s" id="addS" style="margin-bottom:12px">${ic('plus', 18)} خدمة جديدة</button>` + SVCS.map((s) => `<a class="row" href="#/svc/${s.id}"><img src="${esc(s.image || 'logo.png')}"><div class="t"><b>${esc(s.name_ar)}</b><em>${esc(s.name_en)} - ${num(PKGS.filter((p) => p.service_id === s.id).length)} باقات</em></div><div class="p">${s.active ? '<span class="badge g">ظاهرة</span>' : '<span class="badge r">مخفية</span>'}</div></a>`).join('');
@@ -420,7 +434,7 @@ function route() {
   if (!ME) return viewLogin();
   const p = (location.hash.replace(/^#/, '') || '/dash').split('/').filter(Boolean);
   const k = p[0] || 'dash';
-  ({ dash: vDash, orders: vOrders, order: () => vOrder(p[1]), services: vServices, cats: vCats, svc: () => vSvc(p[1]), customers: vCustomers, notify: vNotify, settings: vSettings, promos: vPromos, update: vUpdate, audit: vAudit }[k] || vDash)();
+  ({ dash: vDash, orders: () => vOrders(p[1]), order: () => vOrder(p[1]), tickets: vTickets, ticket: () => vTicket(p[1]), services: vServices, cats: vCats, svc: () => vSvc(p[1]), customers: vCustomers, notify: vNotify, settings: vSettings, promos: vPromos, update: vUpdate, audit: vAudit }[k] || vDash)();
 }
 window.addEventListener('hashchange', route);
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
