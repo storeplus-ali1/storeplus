@@ -30,9 +30,11 @@ function viewLogin() {
     boot();
   };
 }
+let PROFITS = {};
+async function loadProfits() { try { const { data } = await SB.rpc('admin_package_profits'); PROFITS = Object.fromEntries((data || []).map((r) => [r.package_id, Number(r.profit)])); } catch (e) { PROFITS = {}; } }
 async function loadCat() {
   const [c, s, p] = await Promise.all([SB.from('categories').select('*').order('sort'), SB.from('services').select('*').order('id'), SB.from('packages').select('*').order('sort')]);
-  CATS = c.data || []; SVCS = s.data || []; PKGS = p.data || [];
+  CATS = c.data || []; SVCS = s.data || []; PKGS = p.data || []; await loadProfits();
 }
 async function boot() {
   const p = await myProfile();
@@ -51,9 +53,9 @@ async function vDash() {
   const c = (f) => L.filter(f).length;
   const paid = L.filter((x) => ['payment_confirmed', 'in_progress', 'completed'].includes(x.status));
   const rev = paid.reduce((a, x) => a + Number(x.total), 0);
-  const costOf = (x) => { const pk = PKGS.find((p) => p.id === x.package_id); return pk && pk.cost != null ? Number(pk.cost) : null; };
-  const profitKnown = paid.filter((x) => costOf(x) != null).reduce((a, x) => a + (Number(x.total) - costOf(x)), 0);
-  const unknownCount = paid.filter((x) => costOf(x) == null).length;
+  const profitOf = (x) => (PROFITS[x.package_id] != null ? Number(PROFITS[x.package_id]) : null);
+  const profitKnown = paid.filter((x) => profitOf(x) != null).reduce((a, x) => a + profitOf(x), 0);
+  const unknownCount = paid.filter((x) => profitOf(x) == null).length;
   app.innerHTML = `<div class="top"><button class="ib" id="out">${ic('out')}</button><img class="logo" src="logo.png"></div><h1>لوحة التحكم</h1><p class="sub">أهلاً ${esc(ME.full_name)}</p>
   <div class="sec"><b>نظرة سريعة</b></div>
   <div class="stats" style="margin-top:6px">
@@ -63,8 +65,8 @@ async function vDash() {
   <a class="st g" href="#/orders/completed"><small>مكتملة</small><b>${num(c((x) => x.status === 'completed'))}</b></a>
   <a class="st w" href="#/orders/unfulfilled"><small>لسه متسلّمتش</small><b>${num(c((x) => ['awaiting_payment', 'proof_submitted', 'payment_confirmed', 'in_progress'].includes(x.status)))}</b></a>
   <a class="st" href="#/orders"><small>إجمالي المبيعات المؤكدة</small><b style="font-size:16px">${money(rev)}</b></a>
-  <a class="st g" href="#/orders"><small>إجمالي الربح</small><b style="font-size:16px">${money(profitKnown)}</b></a>
-  ${unknownCount ? `<div class="st" style="grid-column:1/-1"><small>${num(unknownCount)} طلب من غير سعر تكلفة محدّد — الربح محسوب على الطلبات اللي ليها تكلفة فقط</small><b style="font-size:13px;color:#8fa6d4">غير معروف</b></div>` : ''}
+  <a class="st g" href="#/orders"><small>صافي الربح</small><b style="font-size:16px">${money(profitKnown)}</b></a>
+  ${unknownCount ? `<div class="st" style="grid-column:1/-1"><small>${num(unknownCount)} طلب من غير ربح محدّد — صافي الربح محسوب على الطلبات اللي ليها ربح فقط</small><b style="font-size:13px;color:#8fa6d4">غير معروف</b></div>` : ''}
   <a class="st" href="#/customers"><small>العملاء</small><b>${num(cu || 0)}</b></a></div>
   <div class="sec"><b>أحدث الطلبات</b><a href="#/orders">عرض الكل</a></div>
   ${L.slice(0, 5).map(orderRow).join('') || '<div class="empty">لا توجد طلبات بعد</div>'}
@@ -169,7 +171,7 @@ async function vSvc(id) {
   <div class="card" id="fcard"><b style="font-size:14px">بيانات يطلبها المتجر من العميل عند الطلب</b><div class="sub" style="margin:4px 0 8px">مثل البريد أو رقم الخط. تظهر في التطبيق والموقع.</div><div id="flist"></div><button class="btn s o" id="addF" type="button">${ic('plus', 18)} إضافة حقل</button><button class="btn" id="svF" type="button" style="margin-top:12px">حفظ الحقول</button></div>
   <div class="sec"><b>الباقات</b></div>
   ${ps.map((p) => `<div class="card" data-p="${p.id}"><input class="in" value="${esc(p.name_ar)}" data-f="name_ar"><input class="in ltr" placeholder="English name" value="${esc(p.name_en || '')}" data-f="name_en" style="margin-top:8px"><input class="in ltr" type="number" placeholder="الترتيب" value="${p.sort ?? ''}" data-f="sort" style="margin-top:8px"><div class="sw" style="margin-top:8px"><input class="in ltr" type="number" value="${p.price}" data-f="price"><input class="in ltr" type="number" placeholder="السعر القديم" value="${p.old_price ?? ''}" data-f="old_price"></div>
-  <div class="sw" style="margin-top:8px"><input class="in ltr" type="number" placeholder="سعر التكلفة (اختياري)" value="${p.cost ?? ''}" data-f="cost"><span class="sub" style="align-self:center">الربح = السعر − التكلفة</span></div>
+  <div class="sw" style="margin-top:8px"><input class="in ltr" type="number" placeholder="الربح لكل عملية بيع (اختياري)" value="${(PROFITS[p.id] ?? '')}" data-pf="profit"><span class="sub" style="align-self:center">يظهر في لوحة التحكم فقط</span></div>
   <label class="chk"><input type="checkbox" data-f="active" ${p.active ? 'checked' : ''}> ظاهرة</label><button class="btn s o psv">حفظ الباقة</button><button class="btn s r pdk" style="margin-inline-start:8px">حذف الباقة</button></div>`).join('')}
   <button class="btn o" id="addP">${ic('plus', 18)} باقة جديدة</button><button class="btn r" id="sdel" style="margin-top:24px">حذف الخدمة نهائياً</button>`;
   $('#sdel').onclick = async () => { if (!confirm('حذف خدمة ' + s.name_ar + ' وكل باقاتها نهائياً؟ الطلبات القديمة تبقى محفوظة بأسمائها.')) return; const { data, error } = await SB.rpc('admin_delete_service', { p_id: +id }); if (error) return toast(error.message, true); toast('تم حذف الخدمة وباقاتها' + (data ? ' (الطلبات المرتبطة: ' + data + ')' : '')); location.hash = '#/services'; };
@@ -200,7 +202,7 @@ async function vSvc(id) {
   $('#addF').onclick = () => { drawF.rd(); FL.push({ key: 'f' + Date.now().toString(36), type: 'text', label_ar: '', required: true }); drawF(); };
   $('#svF').onclick = async () => { drawF.rd(); if (FL.some((f) => !String(f.label_ar).trim())) return toast('اكتب اسم لكل حقل', true); const out = FL.map((f) => ({ key: f.key, type: f.type, label_ar: String(f.label_ar).trim(), required: !!f.required })); const { error } = await SB.from('services').update({ fields: out }).eq('id', id); toast(error ? error.message : 'تم حفظ الحقول', !!error); };
   $('#sv').onclick = async () => { const { error } = await SB.from('services').update({ name_ar: $('#na').value, name_en: $('#ne').value, description_ar: $('#ds').value, category_id: +$('#ct').value, active: $('#ac').checked, featured: $('#ft').checked, delivery_required: $('#dv').checked }).eq('id', id); toast(error ? error.message : 'تم الحفظ', !!error); };
-  $$('.psv').forEach((b) => (b.onclick = async () => { const c = b.closest('[data-p]'), v = {}; $$('[data-f]', c).forEach((i) => (v[i.dataset.f] = i.type === 'checkbox' ? i.checked : (i.dataset.f === 'name_ar' || i.dataset.f === 'name_en') ? i.value : i.value === '' ? null : +i.value)); const { error } = await SB.from('packages').update(v).eq('id', c.dataset.p); toast(error ? error.message : 'تم حفظ الباقة', !!error); }));
+  $$('.psv').forEach((b) => (b.onclick = async () => { const c = b.closest('[data-p]'), v = {}; $$('[data-f]', c).forEach((i) => (v[i.dataset.f] = i.type === 'checkbox' ? i.checked : (i.dataset.f === 'name_ar' || i.dataset.f === 'name_en') ? i.value : i.value === '' ? null : +i.value)); const { error } = await SB.from('packages').update(v).eq('id', c.dataset.p); if (error) return toast(error.message, true); const pf = c.querySelector('[data-pf]'); const pv = pf && pf.value !== '' ? +pf.value : null; const { error: e2 } = await SB.rpc('admin_set_profit', { p_package: +c.dataset.p, p_profit: pv }); if (e2) return toast(e2.message, true); PROFITS[c.dataset.p] = pv; toast('تم حفظ الباقة'); }));
   $$('.pdk').forEach((b) => (b.onclick = async () => { const c = b.closest('[data-p]'); if (!confirm('حذف هذه الباقة نهائياً؟ لو عليها طلبات قديمة اخفِها بدل الحذف.')) return; const { error } = await SB.from('packages').delete().eq('id', c.dataset.p); if (error) return toast('تعذر الحذف (عليها طلبات). اخفِ الباقة بدلاً من ذلك', true); toast('تم حذف الباقة'); vSvc(id); }));
   $('#addP').onclick = async () => { const n = prompt('اسم الباقة'); const pr = +prompt('السعر بالجنيه المصري'); if (!n || !(pr >= 0)) return; const { error } = await SB.from('packages').insert({ service_id: +id, name_ar: n, price: pr }); if (error) return toast(error.message, true); vSvc(id); };
 }
