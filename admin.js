@@ -45,11 +45,15 @@ async function boot() {
 
 async function vDash() {
   nav('dash'); loading();
-  const { data: o } = await SB.from('orders').select('id,order_no,status,total,created_at,service_name_ar,package_name_ar').order('created_at', { ascending: false });
+  const { data: o } = await SB.from('orders').select('id,order_no,status,total,created_at,service_name_ar,package_name_ar,package_id').order('created_at', { ascending: false });
   const { count: cu } = await SB.from('profiles').select('id', { count: 'exact', head: true }).eq('role', 'customer');
   const L = o || [], today = new Date().toDateString();
   const c = (f) => L.filter(f).length;
-  const rev = L.filter((x) => ['payment_confirmed', 'in_progress', 'completed'].includes(x.status)).reduce((a, x) => a + Number(x.total), 0);
+  const paid = L.filter((x) => ['payment_confirmed', 'in_progress', 'completed'].includes(x.status));
+  const rev = paid.reduce((a, x) => a + Number(x.total), 0);
+  const costOf = (x) => { const pk = PKGS.find((p) => p.id === x.package_id); return pk && pk.cost != null ? Number(pk.cost) : null; };
+  const profitKnown = paid.filter((x) => costOf(x) != null).reduce((a, x) => a + (Number(x.total) - costOf(x)), 0);
+  const unknownCount = paid.filter((x) => costOf(x) == null).length;
   app.innerHTML = `<div class="top"><button class="ib" id="out">${ic('out')}</button><img class="logo" src="logo.png"></div><h1>لوحة التحكم</h1><p class="sub">أهلاً ${esc(ME.full_name)}</p>
   <div class="sec"><b>نظرة سريعة</b></div>
   <div class="stats" style="margin-top:6px">
@@ -58,6 +62,8 @@ async function vDash() {
   <div class="st"><small>جاري التنفيذ</small><b>${num(c((x) => ['payment_confirmed', 'in_progress'].includes(x.status)))}</b></div>
   <div class="st g"><small>مكتملة</small><b>${num(c((x) => x.status === 'completed'))}</b></div>
   <div class="st"><small>إجمالي المبيعات المؤكدة</small><b style="font-size:16px">${money(rev)}</b></div>
+  <div class="st g"><small>إجمالي الربح</small><b style="font-size:16px">${money(profitKnown)}</b></div>
+  ${unknownCount ? `<div class="st" style="grid-column:1/-1"><small>${num(unknownCount)} طلب من غير سعر تكلفة محدّد — الربح محسوب على الطلبات اللي ليها تكلفة فقط</small><b style="font-size:13px;color:#8fa6d4">غير معروف</b></div>` : ''}
   <div class="st"><small>العملاء</small><b>${num(cu || 0)}</b></div></div>
   <div class="sec"><b>أحدث الطلبات</b><a href="#/orders">عرض الكل</a></div>
   ${L.slice(0, 5).map(orderRow).join('') || '<div class="empty">لا توجد طلبات بعد</div>'}
@@ -149,6 +155,7 @@ async function vSvc(id) {
   <div class="card" id="fcard"><b style="font-size:14px">بيانات يطلبها المتجر من العميل عند الطلب</b><div class="sub" style="margin:4px 0 8px">مثل البريد أو رقم الخط. تظهر في التطبيق والموقع.</div><div id="flist"></div><button class="btn s o" id="addF" type="button">${ic('plus', 18)} إضافة حقل</button><button class="btn" id="svF" type="button" style="margin-top:12px">حفظ الحقول</button></div>
   <div class="sec"><b>الباقات</b></div>
   ${ps.map((p) => `<div class="card" data-p="${p.id}"><input class="in" value="${esc(p.name_ar)}" data-f="name_ar"><input class="in ltr" placeholder="English name" value="${esc(p.name_en || '')}" data-f="name_en" style="margin-top:8px"><input class="in ltr" type="number" placeholder="الترتيب" value="${p.sort ?? ''}" data-f="sort" style="margin-top:8px"><div class="sw" style="margin-top:8px"><input class="in ltr" type="number" value="${p.price}" data-f="price"><input class="in ltr" type="number" placeholder="السعر القديم" value="${p.old_price ?? ''}" data-f="old_price"></div>
+  <div class="sw" style="margin-top:8px"><input class="in ltr" type="number" placeholder="سعر التكلفة (اختياري)" value="${p.cost ?? ''}" data-f="cost"><span class="sub" style="align-self:center">الربح = السعر − التكلفة</span></div>
   <label class="chk"><input type="checkbox" data-f="active" ${p.active ? 'checked' : ''}> ظاهرة</label><button class="btn s o psv">حفظ الباقة</button><button class="btn s r pdk" style="margin-inline-start:8px">حذف الباقة</button></div>`).join('')}
   <button class="btn o" id="addP">${ic('plus', 18)} باقة جديدة</button><button class="btn r" id="sdel" style="margin-top:24px">حذف الخدمة نهائياً</button>`;
   $('#sdel').onclick = async () => { if (!confirm('حذف خدمة ' + s.name_ar + ' وكل باقاتها نهائياً؟ الطلبات القديمة تبقى محفوظة بأسمائها.')) return; const { data, error } = await SB.rpc('admin_delete_service', { p_id: +id }); if (error) return toast(error.message, true); toast('تم حذف الخدمة وباقاتها' + (data ? ' (الطلبات المرتبطة: ' + data + ')' : '')); location.hash = '#/services'; };
