@@ -19,7 +19,7 @@ jobs:
         run: |
           mkdir www
           cp admin.html www/index.html
-          cp admin.js common.js style.css manifest.json sw.js supabase.js logo.png www/
+          cp admin.js common.js style.css manifest.json admin-manifest.json sw.js supabase.js logo.png www/
           cp -r icons img brands www/
           python3 - <<'PY'
           p='www/admin.js'
