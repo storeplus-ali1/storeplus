@@ -8,8 +8,8 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 // numbers always Western digits, isolated LTR so they never flip in RTL text
-const num = (v) => `<bdi dir="ltr" class="num">${esc(v)}</bdi>`;
-const money = (v) => `${num(Number(v).toLocaleString('en-US', { maximumFractionDigits: 2 }))} جنيه مصري`;
+const num = (v) => '\u2066' + esc(v == null ? '' : String(v)) + '\u2069';  // LRI/PDI: renders LTR inside RTL, and is plain text (safe for textContent AND innerHTML)
+const money = (v) => `${num(Number(v).toLocaleString('en-US', { maximumFractionDigits: 2 }))} جنيه مصري`;  // plain text
 const dt = (s) => s ? new Date(s).toLocaleString('en-GB', { hour12: false, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
 
 const STATUS = {
@@ -105,3 +105,23 @@ async function enablePush(quiet) {
   T('تم تفعيل الإشعارات'); return true;
 }
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+// ---------- banners (one renderer for site, admin preview and app) ----------
+const BAN_WA_ICO = '<svg viewBox="0 0 32 32" width="30" height="30" fill="#fff"><path d="M16 3C9 3 3.4 8.6 3.4 15.5c0 2.4.7 4.7 1.9 6.6L3.2 29l7.1-2.1c1.8 1 3.8 1.5 5.7 1.5 7 0 12.6-5.6 12.6-12.5S23 3 16 3zm0 22.8c-1.8 0-3.600-.5-5.100-1.400l-.4-.2-4.200 1.200 1.300-4-.3-.4a10 10 0 0 1-1.600-5.400C5.700 9.900 10.300 5.400 16 5.400s10.300 4.500 10.300 10.100S21.700 25.800 16 25.800zm5.700-7.500c-.3-.2-1.900-.9-2.200-1s-.5-.2-.7.200-.8 1-1 1.200-.4.200-.7.100a8.300 8.300 0 0 1-4.100-3.600c-.3-.6.300-.5.900-1.700.1-.2 0-.4 0-.5l-1-2.300c-.2-.6-.5-.5-.7-.5h-.6c-.2 0-.5.100-.8.400s-1 1-1 2.400 1 2.800 1.200 3c.1.200 2.100 3.200 5.100 4.500 1.900.8 2.600.9 3.500.7.600-.1 1.900-.8 2.100-1.500s.3-1.400.2-1.500-.3-.2-.6-.3z"/></svg>';
+const BAN_DEF = {
+  1: { on: '1', title: 'قناة واتساب متجر بلس', sub: 'العروض وأكواد الخصم أول بأول', url: 'https://whatsapp.com/channel/0029VbFCRAcGufIto4tiC33L', color: '#25d366', wa: true },
+};
+function bannerHTML(i, S) {
+  S = S || {};
+  const d = BAN_DEF[i] || {};
+  const pick = (k) => { const v = S['banner' + i + '_' + k]; return (v == null || String(v).trim() === '') ? (d[k] == null ? '' : d[k]) : String(v).trim(); };
+  if (pick('on') === '0') return '';
+  const title = pick('title');
+  if (!title) return '';
+  const sub = pick('sub'), url = pick('url'), img = pick('img'), col = pick('color') || '#38d9ff';
+  const wa = !!d.wa;
+  const ico = img ? `<span class="chban-ic img"><img src="${esc(img)}" alt=""></span>` : (wa ? `<span class="chban-ic">${BAN_WA_ICO}</span>` : '');
+  const inner = `<b>${esc(title)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}`;
+  const tx = url ? `<a class="chban-tx" href="${esc(url)}" target="_blank" rel="noopener">${inner}</a>` : `<span class="chban-tx">${inner}</span>`;
+  const go = (wa && url) ? `<a class="chban-go" href="${esc(url)}" target="_blank" rel="noopener">اشترك</a>` : '';
+  return `<div class="chban${wa ? ' wa' : ''}" style="--bc:${esc(col)}">${ico}${tx}${go}<button type="button" class="chban-x" data-chx aria-label="إغلاق"><span aria-hidden="true">✕</span></button></div>`;
+}
