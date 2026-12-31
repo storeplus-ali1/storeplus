@@ -1,6 +1,6 @@
 // Store Plus customer app
 const app = $('#app');
-let ME = null, SETTINGS = {}, CATS = [], SERVICES = [], PKGS = [], UNREAD = 0;
+let ME = null, SETTINGS = {}, CATS = [], SERVICES = [], PKGS = [], UNREAD = 0, OUNREAD = 0, TUNREAD = 0;
 let SUPPORT_CTX = '';
 const WA_ICO = '<svg viewBox="0 0 32 32" width="30" height="30" fill="#fff"><path d="M16 3C9 3 3.4 8.6 3.4 15.5c0 2.4.7 4.7 1.9 6.6L3.2 29l7.1-2.1c1.8 1 3.8 1.5 5.7 1.5 7 0 12.6-5.6 12.6-12.5S23 3 16 3zm0 22.8c-1.8 0-3.600-.5-5.100-1.400l-.4-.2-4.200 1.200 1.300-4-.3-.4a10 10 0 0 1-1.600-5.400C5.700 9.900 10.300 5.400 16 5.400s10.300 4.500 10.300 10.100S21.700 25.800 16 25.800zm5.700-7.500c-.3-.2-1.900-.9-2.200-1s-.5-.2-.7.200-.8 1-1 1.200-.4.200-.7.100a8.300 8.300 0 0 1-4.100-3.600c-.3-.6.300-.5.900-1.700.1-.2 0-.4 0-.5l-1-2.300c-.2-.6-.5-.5-.7-.5h-.6c-.2 0-.5.100-.8.400s-1 1-1 2.400 1 2.800 1.200 3c.1.200 2.100 3.200 5.100 4.500 1.900.8 2.600.9 3.500.7.600-.1 1.900-.8 2.100-1.500s.3-1.400.2-1.500-.3-.2-.6-.3z"/></svg>';
 
@@ -23,17 +23,14 @@ const svcCard = (s) => {
 
 function navBar(active) {
   const wa = waLink();
-  $('#nav').hidden = false;
-  $('#nav').innerHTML = `
-  <a href="#/" class="${active === 'home' ? 'on' : ''}">${ic('home')}<span>الرئيسية</span></a>
-  <a href="#/orders" class="${active === 'orders' ? 'on' : ''}">${ic('orders')}<span>طلباتي</span></a>
-  <a href="#/notifications" class="${active === 'notif' ? 'on' : ''}">${ic('bell')}<span>الإشعارات</span><i class="nbadge" hidden></i></a>
-  <a href="#/tickets" class="${active === 'tickets' ? 'on' : ''}">${ic('support')}<span>الشكاوى</span></a>
-  <a href="#/account" class="${active === 'account' ? 'on' : ''}">${ic('user')}<span>حسابي</span></a>`;
+  const nv = $('#nav'); if (nv) { nv.hidden = true; nv.innerHTML = ''; nv.style.display = 'none'; }
   paintUnread();
 }
 function paintUnread() {
-  $$('.nbadge').forEach((b) => { if (UNREAD > 0) { b.hidden = false; b.textContent = UNREAD > 99 ? '99+' : String(UNREAD); } else { b.hidden = true; b.textContent = ''; } });
+  const put = (sel, n) => $$(sel).forEach((b) => { if (n > 0) { b.hidden = false; b.textContent = n > 99 ? '99+' : String(n); } else { b.hidden = true; b.textContent = ''; } });
+  put('.nbadge', UNREAD);
+  put('.obadge', OUNREAD);
+  $$('.tdot').forEach((d) => { d.hidden = !(TUNREAD > 0); });
 }
 function supportFab(show) {
   let f = document.getElementById('sfab');
@@ -56,8 +53,12 @@ async function loadCatalog() {
 }
 async function refreshUnread() {
   if (!ME) return;
-  const { count } = await SB.from('notifications').select('id', { count: 'exact', head: true }).eq('user_id', ME.id).eq('read', false);
-  UNREAD = count || 0; paintUnread();
+  const { data } = await SB.from('notifications').select('id,kind,order_id,url,read').eq('user_id', ME.id).eq('read', false).limit(200);
+  const rows = data || [];
+  UNREAD = rows.length;
+  OUNREAD = rows.filter((n) => !!n.order_id).length;
+  TUNREAD = rows.filter((n) => n.kind === 'ticket').length;
+  paintUnread();
 }
 function watchNotifs() {
   if (!ME) return;
@@ -205,7 +206,7 @@ const waChannelCard = () => `<section class="sect2"><a class="wach" href="${WA_C
 const svcBadge = (s) => (s.featured ? 'الأكثر طلبًا' : 'متاح');
 const STORE_WA = () => waLink();
 function storeHeader() {
-  return `<header><a href="#/"><img src="logo.png" alt="متجر بلس"></a>${ME ? `<span class="hb"><a class="btn o" href="#/orders">طلباتي</a><a class="btn o" href="#/tickets">الشكاوى</a><a class="btn" href="#/account">حسابي</a></span>` : `<a class="btn" href="javascript:goAuth(null,'login')">تسجيل الدخول</a>`}</header>`;
+  return `<header><a href="#/"><img src="logo.png" alt="متجر بلس"></a>${ME ? `<span class="hb"><a class="btn o" href="#/notifications">الإشعارات<i class="nbadge" hidden></i></a><a class="btn o" href="#/orders">طلباتي<i class="obadge" hidden></i></a><a class="btn o" href="#/tickets">الشكاوى<i class="tdot" hidden></i></a><a class="btn" href="#/account">حسابي</a></span>` : `<a class="btn" href="javascript:goAuth(null,'login')">تسجيل الدخول</a>`}</header>`;
 }
 const DEF_STEPS = ['اختار الاشتراك والباقة', 'سجّل دخولك مرة واحدة عند أول طلب', 'حوّل المبلغ وارفع صورة الإيصال', 'تابع الطلب لحد ما يتفعّل'];
 async function viewHome(catId) {
@@ -222,7 +223,7 @@ async function viewHome(catId) {
   <header class="hdr2">
     <a class="hdr2-logo" href="#/"><img src="logo.png" alt="متجر بلس"></a>
     <div class="hdr2-search"><input id="q" placeholder="ابحث عن خدمة أو اشتراك…" autocomplete="off"><span>${ic('search', 18)}</span></div>
-    <div class="hdr2-act"><a class="btn2 ghost hdr-orders" href="#/orders">طلباتي</a>${ME ? `<a class="btn2 ghost hdr-tickets" href="#/tickets">الشكاوى</a><a class="btn2 ghost" href="#/account">حسابي</a>` : `<a class="btn2" href="javascript:goAuth(null,'login')">تسجيل الدخول</a>`}</div>
+    <div class="hdr2-act"><a class="btn2 ghost hdr-ic" href="#/notifications" aria-label="الإشعارات" title="الإشعارات">${ic('bell', 18)}<span class="hdr-lbl">الإشعارات</span><i class="nbadge" hidden></i></a><a class="btn2 ghost hdr-ic hdr-orders" href="#/orders" aria-label="طلباتي" title="طلباتي">${ic('orders', 18)}<span class="hdr-lbl">طلباتي</span><i class="obadge" hidden></i></a>${ME ? `<a class="btn2 ghost hdr-ic hdr-tickets" href="#/tickets" aria-label="الشكاوى" title="الشكاوى">${ic('support', 18)}<span class="hdr-lbl">الشكاوى</span><i class="tdot" hidden></i></a><a class="btn2 ghost hdr-ic" href="#/account" aria-label="حسابي" title="حسابي">${ic('user', 18)}<span class="hdr-lbl">حسابي</span></a>` : `<a class="btn2" href="javascript:goAuth(null,'login')">تسجيل الدخول</a>`}</div>
   </header>
   <section class="hero2">
     <div class="hero2-in">
@@ -273,7 +274,7 @@ function viewCatPage(id) {
   <header class="hdr2">
     <a class="hdr2-logo" href="#/"><img src="logo.png" alt="متجر بلس"></a>
     <div class="hdr2-search"><input id="hq" placeholder="ابحث عن خدمة…" autocomplete="off"><span>${ic('search', 18)}</span></div>
-    <div class="hdr2-act"><a class="btn2 ghost hdr-orders" href="#/orders">طلباتي</a>${ME ? `<a class="btn2 ghost hdr-tickets" href="#/tickets">الشكاوى</a><a class="btn2 ghost" href="#/account">حسابي</a>` : `<a class="btn2" href="javascript:goAuth(null,'login')">تسجيل الدخول</a>`}</div>
+    <div class="hdr2-act"><a class="btn2 ghost hdr-ic" href="#/notifications" aria-label="الإشعارات" title="الإشعارات">${ic('bell', 18)}<span class="hdr-lbl">الإشعارات</span><i class="nbadge" hidden></i></a><a class="btn2 ghost hdr-ic hdr-orders" href="#/orders" aria-label="طلباتي" title="طلباتي">${ic('orders', 18)}<span class="hdr-lbl">طلباتي</span><i class="obadge" hidden></i></a>${ME ? `<a class="btn2 ghost hdr-ic hdr-tickets" href="#/tickets" aria-label="الشكاوى" title="الشكاوى">${ic('support', 18)}<span class="hdr-lbl">الشكاوى</span><i class="tdot" hidden></i></a><a class="btn2 ghost hdr-ic" href="#/account" aria-label="حسابي" title="حسابي">${ic('user', 18)}<span class="hdr-lbl">حسابي</span></a>` : `<a class="btn2" href="javascript:goAuth(null,'login')">تسجيل الدخول</a>`}</div>
   </header>
   <div class="crumb"><a href="#/">الرئيسية</a><span>${ic('back', 14)}</span><b>${esc(c.name_ar)}</b></div>
   <section class="sect2">
@@ -305,7 +306,7 @@ function viewService(id) {
   <header class="hdr2">
     <a class="hdr2-logo" href="#/"><img src="logo.png" alt="متجر بلس"></a>
     <div class="hdr2-search"><input id="hq" placeholder="ابحث عن خدمة…" autocomplete="off"><span>${ic('search', 18)}</span></div>
-    <div class="hdr2-act"><a class="btn2 ghost hdr-orders" href="#/orders">طلباتي</a>${ME ? `<a class="btn2 ghost hdr-tickets" href="#/tickets">الشكاوى</a><a class="btn2 ghost" href="#/account">حسابي</a>` : `<a class="btn2" href="javascript:goAuth(null,'login')">تسجيل الدخول</a>`}</div>
+    <div class="hdr2-act"><a class="btn2 ghost hdr-ic" href="#/notifications" aria-label="الإشعارات" title="الإشعارات">${ic('bell', 18)}<span class="hdr-lbl">الإشعارات</span><i class="nbadge" hidden></i></a><a class="btn2 ghost hdr-ic hdr-orders" href="#/orders" aria-label="طلباتي" title="طلباتي">${ic('orders', 18)}<span class="hdr-lbl">طلباتي</span><i class="obadge" hidden></i></a>${ME ? `<a class="btn2 ghost hdr-ic hdr-tickets" href="#/tickets" aria-label="الشكاوى" title="الشكاوى">${ic('support', 18)}<span class="hdr-lbl">الشكاوى</span><i class="tdot" hidden></i></a><a class="btn2 ghost hdr-ic" href="#/account" aria-label="حسابي" title="حسابي">${ic('user', 18)}<span class="hdr-lbl">حسابي</span></a>` : `<a class="btn2" href="javascript:goAuth(null,'login')">تسجيل الدخول</a>`}</div>
   </header>
   <div class="crumb"><a href="#/">الرئيسية</a><span>${ic('back', 14)}</span>${c.id ? `<a href="#/cat/${c.id}">${esc(c.name_ar)}</a><span>${ic('back', 14)}</span>` : ''}<b>${esc(s.name_ar)}</b></div>
   <div class="svcpage">
@@ -419,6 +420,7 @@ async function viewPay(id) {
 async function viewTickets() {
   navBar('tickets');
   const { data } = await SB.rpc('my_tickets');
+  refreshUnread();
   app.innerHTML = `<div class="hd"><a class="ib" href="#/">${ic('back')}</a><h1>الشكاوى والاستفسارات</h1></div>
   <div class="card"><b style="font-size:14px">شكوى أو استفسار جديد</b><div class="sub" style="margin:6px 0">اكتب مشكلتك أو سؤالك وهنرد عليك هنا.</div><textarea class="in" id="tnew" rows="3" placeholder="اكتب رسالتك…"></textarea><button class="btn" id="tgo" style="margin-top:10px">إرسال</button></div>
   ${(data || []).map((t) => `<a class="row" href="#/ticket/${t.id}"><div class="t">${esc((t.last_body || '').slice(0, 70))}${Number(t.unread) > 0 ? '<span class="resdot" title="رد جديد"></span>' : ''}<em>${num(dt(t.updated_at))}</em></div><div class="p">${ic('back', 16)}</div></a>`).join('') || '<div class="empty">لا توجد شكاوى بعد</div>'}`;
@@ -426,6 +428,7 @@ async function viewTickets() {
 }
 async function viewTicket(id) {
   navBar('tickets');
+  SB.from('notifications').update({ read: true }).eq('user_id', ME.id).eq('kind', 'ticket').eq('read', false).then(() => refreshUnread());
   const { data } = await SB.rpc('ticket_msgs', { p_ticket: id });
   app.innerHTML = `<div class="hd"><a class="ib" href="#/tickets">${ic('back')}</a><h1>الشكوى</h1></div>
   <div class="card"><div id="msgs" class="msgs">${(data || []).map((m) => `<div class="msg ${m.sender_role === 'customer' ? 'me' : ''}">${esc(m.body)}<small>${num(dt(m.created_at))}</small></div>`).join('') || '<div class="sub">لا توجد رسائل</div>'}</div>
