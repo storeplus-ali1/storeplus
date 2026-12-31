@@ -115,6 +115,7 @@ function mountAssistant() {
         ok.onclick = async () => {
           ok.disabled = true; no.disabled = true;
           const res = await call({ confirm: { name: j.pending.name, args: j.pending.args } });
+          if (res && res.done) { try { await SB.from('assistant_log').insert({ action: j.pending.name, payload: j.pending.args, result: { reply: res.reply } }); } catch (e) {} }
           add('bot', res.reply || 'تم'); card.remove();
         };
         no.onclick = () => { card.remove(); add('bot', 'تمام، لغيت العملية.'); };
