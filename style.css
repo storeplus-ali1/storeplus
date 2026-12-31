@@ -327,8 +327,7 @@ body{max-width:none!important;margin:0;padding:0;color:var(--ink);font-family:"N
 .sect2-h{flex-wrap:wrap}
 .sect2-h>span.muted{white-space:nowrap;font-size:12.5px;background:rgba(10,22,51,.7);border:1px solid var(--line);padding:6px 12px;border-radius:999px}
 @media(min-width:900px){
-  .nav{display:none!important}
-  .page{padding-bottom:64px!important}
+  .page{padding-bottom:110px!important}
   .hero2-tr{font-size:13px}
 }
 @media(max-width:559px){
