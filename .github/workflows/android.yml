@@ -7,7 +7,7 @@ on:
         default: 'test'
   push:
     branches: [main]
-    paths-ignore: ['admin.js','admin.html','docs/**','fn/**','.github/workflows/android-admin.yml','.github/workflows/backup.yml']
+    paths-ignore: ['admin.js','admin.html','app.js','common.js','style.css','logo.png','icon-*.png','favicon-192.png','docs/**','fn/**','.github/workflows/android-admin.yml','.github/workflows/backup.yml']
 permissions:
   contents: write
 jobs:
