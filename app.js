@@ -2,25 +2,43 @@
 const app = $('#app');
 let ME = null, SETTINGS = {}, CATS = [], SERVICES = [], PKGS = [], UNREAD = 0;
 let SUPPORT_CTX = '';
+const WA_ICO = '<svg viewBox="0 0 32 32" width="30" height="30" fill="#fff"><path d="M16 3C9 3 3.4 8.6 3.4 15.5c0 2.4.7 4.7 1.9 6.6L3.2 29l7.1-2.1c1.8 1 3.8 1.5 5.7 1.5 7 0 12.6-5.6 12.6-12.5S23 3 16 3zm0 22.8c-1.8 0-3.600-.5-5.100-1.400l-.4-.2-4.200 1.200 1.300-4-.3-.4a10 10 0 0 1-1.600-5.400C5.700 9.900 10.300 5.400 16 5.400s10.300 4.500 10.300 10.100S21.700 25.800 16 25.800zm5.700-7.500c-.3-.2-1.900-.9-2.200-1s-.5-.2-.7.200-.8 1-1 1.200-.4.200-.7.100a8.300 8.300 0 0 1-4.100-3.600c-.3-.6.300-.5.900-1.700.1-.2 0-.4 0-.5l-1-2.300c-.2-.6-.5-.5-.7-.5h-.6c-.2 0-.5.100-.8.400s-1 1-1 2.400 1 2.800 1.200 3c.1.200 2.100 3.200 5.100 4.500 1.900.8 2.600.9 3.500.7.600-.1 1.900-.8 2.100-1.500s.3-1.400.2-1.500-.3-.2-.6-.3z"/></svg>';
 
-const logoTop = () => `<div class="top"><a class="ib" href="#/notifications">${ic('bell')}${UNREAD ? `<span class="dot">${UNREAD > 9 ? '9+' : UNREAD}</span>` : ''}</a><img class="logo" src="logo.png" alt="متجر بلس"></div>`;
+let NEXT = null; // page to open after sign-in
+const goAuth = (hash, mode) => { NEXT = hash || null; viewAuth(mode || 'login'); };
+const logoTop = () => `<header class="hdr2"><a class="hdr2-logo" href="#/"><img src="logo.png" alt="متجر بلس"></a><nav class="hdr2-nav"><a href="#/">الرئيسية</a><a href="#/orders">طلباتي</a></nav><div class="hdr2-act"><a class="btn2 ghost hdr-orders" href="#/orders">طلباتي</a>${ME ? `<a class="btn2 ghost hdr-tickets" href="#/tickets">الشكاوى</a><a class="btn2 ghost" href="#/account">حسابي</a>` : `<a class="btn2" id="glogin" href="javascript:goAuth(null,'login')">تسجيل الدخول</a>`}</div></header>`;
 const minPrice = (sid) => { const p = PKGS.filter((x) => x.service_id === sid); return p.length ? Math.min(...p.map((x) => Number(x.price))) : null; };
-const svcCard = (s) => `<a class="svc" href="#/service/${s.id}"><img src="${esc(s.image || 'logo.png')}" alt="" loading="lazy"><b>${esc(s.name_ar)}</b><em>${esc(s.name_en)}</em><div class="p">من ${money(minPrice(s.id) ?? 0)}</div></a>`;
+const svcCard = (s) => {
+  const lo = minPrice(s.id); const cc = (CATS.find((c) => c.id === s.category_id) || {}).name_ar || '';
+  const np = PKGS.filter((p) => p.service_id === s.id).length;
+  return `<a class="svc2" href="#/service/${s.id}">
+    <div class="svc2-media"><img src="${esc(s.image || 'logo.png')}" alt="${esc(s.name_ar)}" loading="lazy"><span class="svc2-badge ${s.featured ? 'hot' : ''}">${svcBadge(s)}</span></div>
+    <div class="svc2-body">
+      <b>${esc(s.name_ar)}</b>
+      <em>${esc(cc)}</em>
+      <div class="svc2-meta"><span>${np === 1 ? 'باقة واحدة' : num(np) + ' باقات'}</span><span>تنفيذ خلال ${execHours()} ساعة</span></div>
+      <div class="svc2-foot"><span class="svc2-pr">${lo != null ? `يبدأ من <b>${money(lo)}</b>` : 'حسب الطلب'}</span><span class="svc2-go">${ic('back', 16)}</span></div>
+    </div></a>`;
+};
 
 function navBar(active) {
   const wa = waLink();
-  $('#nav').hidden = !ME;
+  $('#nav').hidden = false;
   $('#nav').innerHTML = `
   <a href="#/" class="${active === 'home' ? 'on' : ''}">${ic('home')}<span>الرئيسية</span></a>
   <a href="#/orders" class="${active === 'orders' ? 'on' : ''}">${ic('orders')}<span>طلباتي</span></a>
-  <a href="${wa}" target="_blank" rel="noopener" class="cs"><i>${ic('support', 24)}</i><span>خدمة العملاء</span></a>
-  <a href="#/notifications" class="${active === 'notif' ? 'on' : ''}">${ic('bell')}<span>الإشعارات</span></a>
+  <a href="#/notifications" class="${active === 'notif' ? 'on' : ''}">${ic('bell')}<span>الإشعارات</span><i class="nbadge" hidden></i></a>
+  <a href="#/tickets" class="${active === 'tickets' ? 'on' : ''}">${ic('support')}<span>الشكاوى</span></a>
   <a href="#/account" class="${active === 'account' ? 'on' : ''}">${ic('user')}<span>حسابي</span></a>`;
+  paintUnread();
+}
+function paintUnread() {
+  $$('.nbadge').forEach((b) => { if (UNREAD > 0) { b.hidden = false; b.textContent = UNREAD > 99 ? '99+' : String(UNREAD); } else { b.hidden = true; b.textContent = ''; } });
 }
 function supportFab(show) {
   let f = document.getElementById('sfab');
-  if (!f) { f = document.createElement('a'); f.id = 'sfab'; f.target = '_blank'; f.rel = 'noopener'; f.setAttribute('aria-label', 'خدمة العملاء'); f.innerHTML = ic('support', 26); document.body.appendChild(f); }
-  f.href = 'https://wa.me/201064774759?text=' + encodeURIComponent('مرحبًا، أحتاج مساعدة في متجر بلس'); f.style.display = show ? 'flex' : 'none';
+  if (!f) { f = document.createElement('a'); f.id = 'sfab'; f.target = '_blank'; f.rel = 'noopener'; f.setAttribute('aria-label', 'خدمة العملاء'); f.innerHTML = WA_ICO + '<span class="fab-lbl">خدمة العملاء</span>'; document.body.appendChild(f); }
+  f.href = waLink(); f.style.display = show ? 'flex' : 'none';
 }
 function waLink(orderNo) {
   const n = (SETTINGS.support_whatsapp || '201064774759').replace(/\D/g, '');
@@ -39,7 +57,30 @@ async function loadCatalog() {
 async function refreshUnread() {
   if (!ME) return;
   const { count } = await SB.from('notifications').select('id', { count: 'exact', head: true }).eq('user_id', ME.id).eq('read', false);
-  UNREAD = count || 0;
+  UNREAD = count || 0; paintUnread();
+}
+function watchNotifs() {
+  if (!ME) return;
+  try {
+    SB.channel('nbadge-' + ME.id)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications', filter: 'user_id=eq.' + ME.id }, () => refreshUnread())
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'orders', filter: 'user_id=eq.' + ME.id }, () => softRefresh())
+      .subscribe();
+  } catch (e) { console.error(e); }
+}
+function softRefresh() {
+  const p = (location.hash.replace(/^#/, '') || '/').split('/').filter(Boolean);
+  if (!p.length) return;
+  if (p[0] === 'orders' || p[0] === 'order' || p[0] === 'notifications') route();
+}
+function watchOrderLive(id, reload) {
+  try {
+    if (window.__ordCh) { SB.removeChannel(window.__ordCh); window.__ordCh = null; }
+    window.__ordCh = SB.channel('ord-' + id)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'order_messages' }, () => reload())
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'orders', filter: 'id=eq.' + id }, () => route())
+      .subscribe();
+  } catch (e) { console.error(e); }
 }
 
 // ---------- auth ----------
@@ -68,13 +109,15 @@ function viewAuth(mode = (location.hash === '#/signup' ? 'signup' : 'login')) {
       {
         try {
           const r = await fetch(SUPABASE_URL + '/functions/v1/phone-login', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY }, body: JSON.stringify({ phone: id, password: d.pw }) });
-          const j = await r.json(); if (!r.ok || !j.access_token) error = true; else ({ error } = await SB.auth.setSession({ access_token: j.access_token, refresh_token: j.refresh_token }));
+          const j = await r.json();
+          if (r.status === 429) { const s = Number(j.retry_after || 120); toast('محاولات دخول كتير، جرّب تاني بعد ' + (s >= 60 ? Math.ceil(s / 60) + ' دقيقة' : s + ' ثانية'), true); b.disabled = false; return; }
+          if (!r.ok || !j.access_token) error = true; else ({ error } = await SB.auth.setSession({ access_token: j.access_token, refresh_token: j.refresh_token }));
         } catch (e3) { error = true; }
       }
       if (error) { toast('رقم الهاتف أو كلمة المرور غير صحيحة', true); b.disabled = false; return; }
     } else {
       const { data, error } = await SB.auth.signUp({ email: 'scary01099283934+p' + d.phone.replace(/\D/g, '').slice(-10) + '@gmail.com', password: d.pw, options: { data: { full_name: d.name.trim(), phone: d.phone.trim() } } });
-      if (error) { toast(/already|registered|Database error/i.test(error.message) ? 'رقم الهاتف مسجل من قبل' : 'تعذر إنشاء الحساب: ' + error.message, true); b.disabled = false; return; }
+      if (error) { if (/already|registered|Database error/i.test(error.message)) { viewAuth('login'); const ef = $('#f') && $('#f').querySelector('[name=email]'); if (ef) ef.value = (d.phone || '').trim(); toast('رقم الهاتف مسجل من قبل، اكتب كلمة المرور وسجّل الدخول'); return; } toast('تعذر إنشاء الحساب: ' + error.message, true); b.disabled = false; return; }
       if (!data.session) { app.innerHTML = '<div class="auth"><h1>تحقق من بريدك</h1><div class="sub">أرسلنا رابط تأكيد إلى بريدك الإلكتروني. افتحه ثم سجّل الدخول.</div></div>'; return; }
     }
     await boot();
@@ -89,7 +132,7 @@ function viewRecovery() {
 }
 
 // ---------- views ----------
-function showUpdateNotice() {
+function showUpdateNotice() { return;
   const nb = Number(SETTINGS.update_build || 0), cur = Number(window.APP_BUILD || 0);
   if (!cur || !nb || nb <= cur || document.getElementById('upd')) return;
   if (window.__updDismissed === nb) return;
@@ -99,14 +142,14 @@ function showUpdateNotice() {
   $('#updlt').onclick = () => { window.__updDismissed = nb; d.remove(); };
   $('#updgo').onclick = () => { const u = SETTINGS.update_url; if (u && /^https?:\/\//.test(u)) window.open(u, '_system'); };
 }
-async function viewHome() {
+async function viewHomeApp() {
   navBar('home'); showUpdateNotice();
-  const first = (ME.full_name || '').split(' ')[0];
+  
   const offers = PKGS.filter((p) => p.old_price && Number(p.old_price) > Number(p.price));
   const latest = SERVICES.slice(0, 8);
   const most = [...SERVICES].sort((a, b) => (b.sold_count || 0) - (a.sold_count || 0)).slice(0, 6);
   app.innerHTML = `<div class="stk">${logoTop()}
-  <h1>أهلاً بك، ${esc(ME.full_name)}</h1><div class="sub">اختر الخدمة اللي تناسبك واطلبها في دقايق</div>
+  <h1>${ME ? 'أهلاً بك، ' + esc(ME.full_name) : 'متجر بلس'}</h1><div class="sub">اختر الخدمة اللي تناسبك واطلبها في دقايق</div>
   <div class="search">${ic('search', 20)}<input id="q" placeholder="ابحث عن خدمة..."></div></div>
   <div id="res"></div>
   <div class="sec"><b>أقسام الخدمات</b></div>
@@ -122,23 +165,190 @@ async function viewHome() {
     r.innerHTML = m.length ? `<div class="grid2">${m.map(svcCard).join('')}</div>` : '<div class="empty">لا توجد نتائج</div>';
   };
 }
+
+
+const setMeta = (t, d) => {
+  try {
+    if (t) document.title = t;
+    if (d) {
+      let m = document.querySelector('meta[name="description"]');
+      if (!m) { m = document.createElement('meta'); m.setAttribute('name','description'); document.head.appendChild(m); }
+      m.setAttribute('content', d);
+    }
+  } catch (e) {}
+};
+const sha256Hex = async (file) => {
+  try {
+    const buf = await file.arrayBuffer();
+    const d = await crypto.subtle.digest('SHA-256', buf);
+    return Array.from(new Uint8Array(d)).map((b) => b.toString(16).padStart(2, '0')).join('');
+  } catch (e) { return null; }
+};
+const execHours = () => num(SETTINGS.execution_hours || 24);
+const trustStrip = () => `<section class="trust"><div class="trust-in">
+  <div class="trust-it">${ic('copy', 20)}<b>تحويل فودافون كاش</b><span>الدفع بتحويل على المحفظة، وترفع صورة الإيصال</span></div>
+  <div class="trust-it">${ic('clock', 20)}<b>تنفيذ خلال ${execHours()} ساعة</b><span>بيبدأ بعد تأكيد الدفع</span></div>
+  <div class="trust-it">${ic('check', 20)}<b>خطوات التفعيل</b><span>تختار الباقة، تسجّل مرة واحدة، ترفع الإيصال، وتتابع الطلب</span></div>
+  <div class="trust-it">${ic('user', 20)}<b>خصوصيتك محفوظة</b><span><a href="privacy.html">سياسة الخصوصية</a></span></div>
+</div></section>`;
+const WA_CHANNEL = 'https://whatsapp.com/channel/0029VbFCRAcGufIto4tiC33L';
+const channelBanner = () => bannerHTML(1, SETTINGS) + bannerHTML(2, SETTINGS);
+document.addEventListener('click', (e) => {
+  const x = e.target && e.target.closest ? e.target.closest('[data-chx]') : null;
+  if (!x) return;
+  const b = x.closest('.chban'); if (b) b.remove();
+});
+const waChannelCard = () => `<section class="sect2"><a class="wach" href="${WA_CHANNEL}" target="_blank" rel="noopener">
+  <span class="wach-ic">${WA_ICO}</span>
+  <span class="wach-tx"><b>قناة واتساب متجر بلس</b><small>العروض وأكواد الخصم والإعلانات أول بأول</small></span>
+  <span class="wach-go">اشترك</span></a></section>`;
+const svcBadge = (s) => (s.featured ? 'الأكثر طلبًا' : 'متاح');
+const STORE_WA = () => waLink();
+function storeHeader() {
+  return `<header><a href="#/"><img src="logo.png" alt="متجر بلس"></a>${ME ? `<span class="hb"><a class="btn o" href="#/orders">طلباتي</a><a class="btn o" href="#/tickets">الشكاوى</a><a class="btn" href="#/account">حسابي</a></span>` : `<a class="btn" href="javascript:goAuth(null,'login')">تسجيل الدخول</a>`}</header>`;
+}
+const DEF_STEPS = ['اختار الاشتراك والباقة', 'سجّل دخولك مرة واحدة عند أول طلب', 'حوّل المبلغ وارفع صورة الإيصال', 'تابع الطلب لحد ما يتفعّل'];
+async function viewHome(catId) {
+  setMeta('متجر بلس | اشتراكات رقمية في مصر', 'تصفح أقسام متجر بلس: اشتراكات شاهد VIP وجيميناي برو وكانفا وكاب كات وبرايم فيديو وباقات الإنترنت بأسعار واضحة، وادفع عبر فودافون كاش.');
+  const _st = String(SETTINGS.site_steps || '').split('\n').map((x) => x.trim()).filter(Boolean); const STEPS = _st.length ? _st : DEF_STEPS;
+  navBar('home'); showUpdateNotice();
+  const cur = catId ? +catId : 0;
+  if (cur) return viewCatPage(cur);
+  const OFFERS = PKGS.filter((p) => p.old_price && Number(p.old_price) > Number(p.price)).map((p) => ({ p, s: SERVICES.find((x) => x.id === p.service_id) })).filter((o) => o.s);
+  const catCount = (id) => SERVICES.filter((s) => s.category_id === id && PKGS.some((p) => p.service_id === s.id)).length;
+  const tile = (c) => `<a class="ctile" href="#/cat/${c.id}"><span class="ctile-ic">${c.image ? `<img src="${esc(c.image)}" alt="">` : catArt(c.id)}</span><span class="ctile-tx"><b>${esc(c.name_ar)}</b><small>${num(catCount(c.id))} خدمة</small></span><span class="ctile-ar">${ic('back', 18)}</span></a>`;
+  app.innerHTML = `<div class="page">
+  ${channelBanner()}
+  <header class="hdr2">
+    <a class="hdr2-logo" href="#/"><img src="logo.png" alt="متجر بلس"></a>
+    <div class="hdr2-search"><input id="q" placeholder="ابحث عن خدمة أو اشتراك…" autocomplete="off"><span>${ic('search', 18)}</span></div>
+    <div class="hdr2-act"><a class="btn2 ghost hdr-orders" href="#/orders">طلباتي</a>${ME ? `<a class="btn2 ghost hdr-tickets" href="#/tickets">الشكاوى</a><a class="btn2 ghost" href="#/account">حسابي</a>` : `<a class="btn2" href="javascript:goAuth(null,'login')">تسجيل الدخول</a>`}</div>
+  </header>
+  <section class="hero2">
+    <div class="hero2-in">
+      <span class="pill">اشتراكات رقمية أصلية · تسليم سريع</span>
+      <h1>${esc(SETTINGS.site_hero_title || 'متجر بلس: اشتراكات رقمية بأسعار واضحة')}</h1>
+      <p>${esc(SETTINGS.site_hero_text || 'تصفح الأقسام، اختار الخدمة والباقة، وادفع عبر فودافون كاش. تابع طلبك خطوة بخطوة من المتصفح.')}</p>
+      <div class="hero2-tr"><span>${ic('check', 15)} أسعار واضحة</span><span>${ic('check', 15)} تفعيل سريع</span><span>${ic('check', 15)} متابعة الطلب</span></div>
+    </div>
+    <div class="hero2-art"><img src="logo.png" alt=""></div>
+  </section>
+  <div id="qres" class="qres" hidden></div>
+  <section class="sect2">
+    <div class="sect2-h"><div><h2>تسوّق حسب القسم</h2><p class="muted">اختار القسم اللي يناسبك وهتلاقي كل الخدمات والأسعار جواه</p></div><span class="muted">${num(CATS.length)} أقسام</span></div>
+    <div class="catgrid">${CATS.map(tile).join('') || '<div class="empty">لا توجد أقسام</div>'}</div>
+  </section>
+  ${OFFERS.length ? `<section class="sect2"><div class="sect2-h"><div><h2>العروض المميزة</h2><p class="muted">خصومات على خدمات مختارة</p></div><span class="muted">${num(OFFERS.length)} عرض</span></div><div class="offgrid">${OFFERS.map((o) => { const pc = Math.round((1 - Number(o.p.price) / Number(o.p.old_price)) * 100); return `<a class="offer2" href="#/service/${o.s.id}"><span class="offer2-d">خصم ${num(pc)}%</span><b>${esc(o.s.name_ar)}</b><small>${esc(o.p.name_ar)}</small><span class="offer2-pr">${money(o.p.price)}<s>${money(o.p.old_price)}</s></span></a>`; }).join('')}</div></section>` : ''}
+  <section class="sect2">
+    <div class="sect2-h"><div><h2>كل الخدمات</h2><p class="muted">اسحب لليسار أو اليمين للوصول لأي خدمة</p></div><span class="muted">${num(SERVICES.length)} خدمة</span></div>
+    <div class="hsrow">${SERVICES.map(svcCard).join('')}</div>
+  </section>
+  <section class="sect2">
+    <div class="sect2-h"><div><h2>إزاي تطلب؟</h2><p class="muted">أربع خطوات بسيطة وطلبك بيوصل</p></div></div>
+    <div class="steps2">${STEPS.map((t, i) => `<div class="step2"><b>${num(i + 1)}</b><span>${esc(t)}</span></div>`).join('')}</div>
+  </section>
+  ${trustStrip()}
+  ${waChannelCard()}
+  <footer class="ftr2"><img src="logo.png" alt="متجر بلس"><div class="ftr2-l"><a href="${WA_CHANNEL}" target="_blank" rel="noopener">قناة واتساب</a><a href="privacy.html">سياسة الخصوصية</a></div><small>© متجر بلس</small></footer>
+  </div>`;
+  const qf = $('#q');
+  const goSearch = () => { qf.blur(); const bx = $('#qres'); if (bx && !bx.hidden) setTimeout(() => bx.scrollIntoView({ block: 'start', behavior: 'smooth' }), 140); };
+  qf.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); goSearch(); } };
+  const qsIco = qf.parentElement && qf.parentElement.querySelector('span'); if (qsIco) { qsIco.style.cursor = 'pointer'; qsIco.onclick = goSearch; }
+  qf.oninput = (e) => {
+    const t = e.target.value.trim().toLowerCase(); const box = $('#qres');
+    if (!t) { box.hidden = true; box.innerHTML = ''; return; }
+    const m = SERVICES.filter((s) => ((s.name_ar || '') + ' ' + (s.name_en || '')).toLowerCase().includes(t)).filter((s) => PKGS.some((p) => p.service_id === s.id));
+    box.hidden = false;
+    box.innerHTML = `<div class="sect2-h"><h2>نتائج البحث</h2><span class="muted">${num(m.length)} نتيجة</span></div><div class="svcgrid">${m.map(svcCard).join('') || '<div class="empty">لا توجد نتائج</div>'}</div>`;
+
+  };
+}
+function viewCatPage(id) {
+  const c = CATS.find((x) => x.id == id); if (!c) return (location.hash = '#/');
+  setMeta(c.name_ar + ' | متجر بلس', (c.name_ar + ' - أسعار وخدمات قسم ' + c.name_ar + ' في متجر بلس، الدفع عبر فودافون كاش والتسليم بعد تأكيد الدفع.').slice(0, 158));
+  const l = SERVICES.filter((s) => s.category_id == id && PKGS.some((p) => p.service_id === s.id));
+  app.innerHTML = `<div class="page">
+  ${channelBanner()}
+  <header class="hdr2">
+    <a class="hdr2-logo" href="#/"><img src="logo.png" alt="متجر بلس"></a>
+    <div class="hdr2-search"><input id="hq" placeholder="ابحث عن خدمة…" autocomplete="off"><span>${ic('search', 18)}</span></div>
+    <div class="hdr2-act"><a class="btn2 ghost hdr-orders" href="#/orders">طلباتي</a>${ME ? `<a class="btn2 ghost hdr-tickets" href="#/tickets">الشكاوى</a><a class="btn2 ghost" href="#/account">حسابي</a>` : `<a class="btn2" href="javascript:goAuth(null,'login')">تسجيل الدخول</a>`}</div>
+  </header>
+  <div class="crumb"><a href="#/">الرئيسية</a><span>${ic('back', 14)}</span><b>${esc(c.name_ar)}</b></div>
+  <section class="sect2">
+    <div class="sect2-h"><div><h2>${esc(c.name_ar)}</h2><p class="muted">${esc(c.name_en || '')}</p></div><span class="muted">${num(l.length)} خدمة</span></div>
+    <div class="svcgrid">${l.map(svcCard).join('') || '<div class="empty">لا توجد خدمات في هذا القسم حاليًا</div>'}</div>
+  </section>
+  <section class="sect2"><a class="back2" href="#/">${ic('back', 16)} رجوع لكل الأقسام</a></section>
+  ${trustStrip()}
+  <footer class="ftr2"><img src="logo.png" alt="متجر بلس"><div class="ftr2-l"><a href="${WA_CHANNEL}" target="_blank" rel="noopener">قناة واتساب</a><a href="privacy.html">سياسة الخصوصية</a></div><small>© متجر بلس</small></footer>
+  </div>`;
+  const hq2 = $('#hq'); if (hq2) hq2.oninput = (ev) => { const t = ev.target.value.trim().toLowerCase(); if (t.length < 2) return; const m = SERVICES.find((x) => ((x.name_ar || '') + ' ' + (x.name_en || '')).toLowerCase().includes(t)); if (m) location.hash = '#/service/' + m.id; };
+}
 function viewCat(id) {
+  return viewHome(id);
+}
+function viewCatOld(id) {
   navBar('home'); const c = CATS.find((x) => x.id == id); const l = SERVICES.filter((s) => s.category_id == id);
   app.innerHTML = `<div class="hd"><a class="ib" href="#/">${ic('back')}</a><h1>${esc(c ? c.name_ar : 'القسم')}</h1></div>${l.length ? `<div class="grid2">${l.map(svcCard).join('')}</div>` : '<div class="empty">لا توجد خدمات في هذا القسم حاليًا</div>'}`;
 }
 let SEL = null;
 function viewService(id) {
   navBar('home'); const s = SERVICES.find((x) => x.id == id); if (!s) return (location.hash = '#/');
+  setMeta(s.name_ar + ' | متجر بلس', String(s.description_ar || s.name_ar).slice(0, 158));
   const pk = PKGS.filter((p) => p.service_id === s.id); if (!SEL || SEL.sid !== s.id) SEL = { sid: s.id, pid: pk[0]?.id };
-  app.innerHTML = `<div class="hd"><a class="ib" href="javascript:goBack()">${ic('back')}</a><h1>تفاصيل الخدمة</h1></div>
-  <div class="card" style="text-align:center"><img src="${esc(s.image || 'logo.png')}" style="width:100%;border-radius:14px;margin-bottom:10px"><h1>${esc(s.name_ar)}</h1><div class="sub ltr" style="text-align:center">${esc(s.name_en)}</div></div>
-  <div class="card"><b style="font-size:14px">الوصف</b><div class="sub" style="font-size:12px;margin-top:6px">${esc(s.description_ar || '')}</div></div>
-  <div class="sec"><b>الباقات المتاحة</b></div>
-  <div id="pks">${pk.map((p) => `<div class="pk ${SEL.pid === p.id ? 'sel' : ''}" data-id="${p.id}"><span>${esc(p.name_ar)}</span><span>${p.old_price ? `<s>${money(p.old_price)}</s>` : ''}${money(p.price)}</span></div>`).join('')}</div>
-  <div class="sub" style="margin:8px 0 14px">${ic('clock', 14)} مدة التنفيذ المتوقعة: خلال ${num(SETTINGS.execution_hours || 24)} ساعة من تأكيد الدفع</div>
-  <button class="btn" id="go">اطلب الخدمة</button>`;
-  $$('#pks .pk').forEach((e) => (e.onclick = () => { SEL.pid = +e.dataset.id; $$('#pks .pk').forEach((x) => x.classList.toggle('sel', x === e)); }));
-  $('#go').onclick = () => (location.hash = `#/order/${s.id}/${SEL.pid}`);
+  const c = CATS.find((x) => x.id === s.category_id) || {};
+  const cur = pk.find((p) => p.id === SEL.pid) || pk[0] || null;
+  app.innerHTML = `<div class="page">
+  ${channelBanner()}
+  <header class="hdr2">
+    <a class="hdr2-logo" href="#/"><img src="logo.png" alt="متجر بلس"></a>
+    <div class="hdr2-search"><input id="hq" placeholder="ابحث عن خدمة…" autocomplete="off"><span>${ic('search', 18)}</span></div>
+    <div class="hdr2-act"><a class="btn2 ghost hdr-orders" href="#/orders">طلباتي</a>${ME ? `<a class="btn2 ghost hdr-tickets" href="#/tickets">الشكاوى</a><a class="btn2 ghost" href="#/account">حسابي</a>` : `<a class="btn2" href="javascript:goAuth(null,'login')">تسجيل الدخول</a>`}</div>
+  </header>
+  <div class="crumb"><a href="#/">الرئيسية</a><span>${ic('back', 14)}</span>${c.id ? `<a href="#/cat/${c.id}">${esc(c.name_ar)}</a><span>${ic('back', 14)}</span>` : ''}<b>${esc(s.name_ar)}</b></div>
+  <div class="svcpage">
+    <div class="svcpage-media"><img src="${esc(s.image || 'logo.png')}" alt="${esc(s.name_ar)}"><span class="svc2-badge ${s.featured ? 'hot' : ''}">${svcBadge(s)}</span></div>
+    <div class="svcpage-side">
+      <div class="svcpage-head"><span class="pill">${esc(c.name_ar || 'خدمة')}</span><h1>${esc(s.name_ar)}</h1><div class="sub ltr">${esc(s.name_en || '')}</div></div>
+
+      <div class="card2"><div class="card2-t">تفاصيل الخدمة</div><p class="muted">${esc(s.description_ar || '')}</p></div>
+
+      <div class="card2"><div class="card2-t">اختيار الباقة</div>
+        <div id="pks">${pk.map((p) => `<div class="pk ${SEL.pid === p.id ? 'sel' : ''}" data-id="${p.id}"><span>${esc(p.name_ar)}</span><span class="pk-p">${p.old_price ? `<s>${money(p.old_price)}</s>` : ''}${money(p.price)}</span></div>`).join('') || '<div class="empty">لا توجد باقات متاحة حاليًا</div>'}</div>
+      </div>
+
+      <div class="card2 summary"><div class="card2-t">ملخص الطلب</div>
+        <div class="kv"><span>الخدمة</span><span>${esc(s.name_ar)}</span></div>
+        <div class="kv"><span>الباقة</span><span id="sm-pk">${esc(cur ? cur.name_ar : '—')}</span></div>
+        <div class="kv"><span>طريقة الدفع</span><span>فودافون كاش</span></div>
+        <div class="kv"><span>مدة التنفيذ</span><span>خلال ${execHours()} ساعة من تأكيد الدفع</span></div>
+        <div class="kv total"><span>الإجمالي</span><span id="sm-pr">${cur ? money(cur.price) : '—'}</span></div>
+      </div>
+
+      <button class="btn" id="go">اطلب الخدمة</button>
+      <div class="card2"><div class="card2-t">الشروط</div><ul class="terms">
+        <li>التنفيذ يبدأ بعد تأكيد الدفع، والمدة المتوقعة ${execHours()} ساعة.</li>
+        <li>الدفع بتحويل فودافون كاش ثم رفع صورة الإيصال مع رقم العملية.</li>
+        <li>لازم تسجّل دخول مرة واحدة قبل إنشاء الطلب، وتقدر تتابع حالته من "طلباتي".</li>
+        <li>بيانات التفعيل المطلوبة بتظهر في خطوة تأكيد الطلب.</li>
+        <li>تفاصيل الخصوصية في <a href="privacy.html">سياسة الخصوصية</a>.</li>
+      </ul></div>
+    </div>
+  </div>
+  ${trustStrip()}
+  <footer class="ftr2"><img src="logo.png" alt="متجر بلس"><div class="ftr2-l"><a href="${WA_CHANNEL}" target="_blank" rel="noopener">قناة واتساب</a><a href="privacy.html">سياسة الخصوصية</a></div><small>© متجر بلس</small></footer>
+  </div>`;
+  const syncSum = () => {
+    const p = pk.find((x) => x.id === SEL.pid);
+    const a = $('#sm-pk'), b2 = $('#sm-pr');
+    if (a) a.textContent = p ? p.name_ar : '—';
+    if (b2) b2.innerHTML = p ? money(p.price) : '—';
+  };
+  $$('#pks .pk').forEach((e) => (e.onclick = () => { SEL.pid = +e.dataset.id; $$('#pks .pk').forEach((x) => x.classList.toggle('sel', x === e)); syncSum(); }));
+  const go = $('#go'); if (go) go.onclick = () => { const h = `#/order/${s.id}/${SEL.pid}`; if (!ME) return goAuth(h, 'login'); location.hash = h; };
+  const hq = $('#hq'); if (hq) hq.oninput = (ev) => { const t = ev.target.value.trim().toLowerCase(); if (t.length < 2) return; const m = SERVICES.find((x) => ((x.name_ar || '') + ' ' + (x.name_en || '')).toLowerCase().includes(t)); if (m) location.hash = '#/service/' + m.id; };
 }
 function viewOrderForm(sid, pid) {
   navBar('home'); const s = SERVICES.find((x) => x.id == sid), p = PKGS.find((x) => x.id == pid); if (!s || !p) return (location.hash = '#/');
@@ -174,10 +384,11 @@ async function getOrder(id) { const { data } = await SB.from('orders').select('*
 async function viewPay(id) {
   navBar('orders'); const o = await getOrder(id); if (!o) return (location.hash = '#/orders');
   SUPPORT_CTX = o.order_no; navBar('orders');
+  if (o.result_seen === false) SB.rpc('order_mark_seen', { p_order: id }).catch(() => {});
   app.innerHTML = `<div class="hd"><a class="ib" href="javascript:goBack()">${ic('back')}</a><h1>الدفع عبر Vodafone Cash</h1></div>
   <div class="card"><div class="kv"><span>الخدمة</span><span>${esc(o.service_name_ar)} – ${esc(o.package_name_ar)}</span></div><div class="kv"><span>رقم الطلب</span><span>${num(o.order_no)}</span></div><div class="sub" style="text-align:center;margin-top:8px">المبلغ المطلوب تحويله</div><div class="big">${money(o.total)}</div></div>
   <div class="card"><div class="sub">حوّل المبلغ إلى محفظة Vodafone Cash</div><div class="wallet" id="w" style="margin-top:8px"><span class="num">${esc(SETTINGS.wallet_number || '')}</span><span style="color:#38d9ff">${ic('copy')}</span></div><div class="sub" style="font-size:11px;margin-top:10px">1) افتح تطبيق المحفظة وحوّل المبلغ بالضبط. 2) ارجع هنا وارفع صورة الإيصال. 3) اكتب رقم العملية. لا تشارك الرقم السري أو كود OTP مع أحد، ولا يطلبهما التطبيق أبدًا.</div></div>
-  ${o.status === 'awaiting_payment' || o.status === 'proof_submitted' ? `<div class="card"><span class="lbl" style="margin-top:0">صورة إيصال التحويل</span><label class="up" id="up"><input type="file" accept="image/*" id="file" hidden><span id="uph">${ic('upload', 26)}<br>اضغط لرفع صورة الإيصال</span></label><label class="lbl">رقم العملية / الرقم المرجعي</label><input class="in ltr" id="ref" inputmode="numeric" value="${esc(o.payment_ref || '')}"></div><button class="btn" id="send">إرسال إثبات الدفع</button>` : `<div class="card">${badge(o.status)}</div>`}`;
+  ${o.status === 'awaiting_payment' || o.status === 'proof_submitted' ? `<div class="card"><span class="lbl" style="margin-top:0">صورة إيصال التحويل</span><label class="up" id="up"><input type="file" accept="image/*" id="file" hidden><span id="uph">${ic('upload', 26)}<br>اضغط لرفع صورة الإيصال</span></label><label class="lbl">رقم العملية / الرقم المرجعي</label><input class="in ltr" id="ref" inputmode="numeric" value="${esc(o.payment_ref || '')}"></div><button class="btn" id="send">إرسال إثبات الدفع</button>` : `<div class="card">${badge(o.status)}</div>`}${trustStrip()}`;
   $('#w').onclick = () => copyText(SETTINGS.wallet_number);
   let file = null;
   const fi = $('#file');
@@ -188,33 +399,63 @@ async function viewPay(id) {
       if (file && (!/^image\//.test(file.type) || file.size > 6 * 1024 * 1024)) return toast('الملف لازم يكون صورة أقل من 6 ميجا', true);
       const b = $('#send'); b.disabled = true;
       let path = o.receipt_path;
+      let hash = o.receipt_hash || null;
       if (file) {
+        hash = await sha256Hex(file);
         const ext = (file.type.split('/')[1] || 'jpg').replace('jpeg', 'jpg');
         path = `${ME.id}/${o.id}-${Date.now()}.${ext}`;
         const up = await SB.storage.from('receipts').upload(path, file, { contentType: file.type });
         if (up.error) { toast('فشل رفع الصورة', true); b.disabled = false; return; }
       }
-      const { error } = await SB.rpc('submit_proof', { p_order: o.id, p_path: path, p_ref: $('#ref').value });
-      if (error) { toast('تعذر الإرسال: ' + error.message, true); b.disabled = false; return; }
+      const { error } = await SB.rpc('submit_proof', { p_order: o.id, p_path: path, p_ref: $('#ref').value, p_hash: hash });
+      if (error) {
+        const msg = /receipt_already_used/.test(error.message) ? 'الصورة دي اترفعت قبل كده في طلب تاني. ارفع صورة إيصال مختلفة' : /receipt_hash_invalid/.test(error.message) ? 'تعذر التحقق من الصورة، جرّب ترفعها تاني' : 'تعذر الإرسال: ' + error.message;
+        toast(msg, true); b.disabled = false; return;
+      }
       paidSound(); app.innerHTML = `<div class="auth"><h1>تم الدفع ويتم المراجعة</h1><div class="sub" style="font-size:14px;margin:14px 0">تم استلام إثبات الدفع، وسيتم مراجعته وتأكيد طلبك في أقرب وقت</div><div class="card">رقم طلبك: ${num(o.order_no)}</div><a class="btn" href="#/order/${o.id}">متابعة الطلب</a></div>`;
     };
   }
 }
+async function viewTickets() {
+  navBar('tickets');
+  const { data } = await SB.rpc('my_tickets');
+  app.innerHTML = `<div class="hd"><a class="ib" href="#/">${ic('back')}</a><h1>الشكاوى والاستفسارات</h1></div>
+  <div class="card"><b style="font-size:14px">شكوى أو استفسار جديد</b><div class="sub" style="margin:6px 0">اكتب مشكلتك أو سؤالك وهنرد عليك هنا.</div><textarea class="in" id="tnew" rows="3" placeholder="اكتب رسالتك…"></textarea><button class="btn" id="tgo" style="margin-top:10px">إرسال</button></div>
+  ${(data || []).map((t) => `<a class="row" href="#/ticket/${t.id}"><div class="t">${esc((t.last_body || '').slice(0, 70))}${Number(t.unread) > 0 ? '<span class="resdot" title="رد جديد"></span>' : ''}<em>${num(dt(t.updated_at))}</em></div><div class="p">${ic('back', 16)}</div></a>`).join('') || '<div class="empty">لا توجد شكاوى بعد</div>'}`;
+  const go = $('#tgo'); if (go) go.onclick = async () => { const v = $('#tnew').value.trim(); if (!v) return; go.disabled = true; const { data: tid, error } = await SB.rpc('ticket_send', { p_body: v, p_ticket: null }); if (error) { go.disabled = false; return toast('تعذر إرسال الرسالة', true); } location.hash = '#/ticket/' + tid; };
+}
+async function viewTicket(id) {
+  navBar('tickets');
+  const { data } = await SB.rpc('ticket_msgs', { p_ticket: id });
+  app.innerHTML = `<div class="hd"><a class="ib" href="#/tickets">${ic('back')}</a><h1>الشكوى</h1></div>
+  <div class="card"><div id="msgs" class="msgs">${(data || []).map((m) => `<div class="msg ${m.sender_role === 'customer' ? 'me' : ''}">${esc(m.body)}<small>${num(dt(m.created_at))}</small></div>`).join('') || '<div class="sub">لا توجد رسائل</div>'}</div>
+  <div class="sw" style="margin-top:10px"><input class="in" id="tb" placeholder="اكتب ردك…" autocomplete="off"><button class="btn s" id="ts" type="button">إرسال</button></div></div>`;
+  const b = $('#ts'); if (b) b.onclick = async () => { const v = $('#tb').value.trim(); if (!v) return; b.disabled = true; const { error } = await SB.rpc('ticket_send', { p_body: v, p_ticket: id }); b.disabled = false; if (error) return toast('تعذر الإرسال', true); viewTicket(id); };
+}
 async function viewOrders() {
   navBar('orders'); SUPPORT_CTX = '';
-  const { data } = await SB.from('orders').select('id,order_no,service_name_ar,package_name_ar,total,status,created_at').order('created_at', { ascending: false });
-  app.innerHTML = `<div class="hd"><a class="ib" href="#/">${ic('back')}</a><h1>طلباتي</h1></div>${(data || []).map((o) => `<a class="row" href="#/order/${o.id}"><div class="t">${esc(o.service_name_ar)} – ${esc(o.package_name_ar)}<em>${num(o.order_no)} · ${num(dt(o.created_at))}</em>${badge(o.status)}</div><div class="p">${money(o.total)}</div></a>`).join('') || '<div class="empty">لا توجد طلبات بعد</div>'}`;
+  const { data } = await SB.from('orders').select('id,order_no,service_name_ar,package_name_ar,total,status,created_at,result_state,result_seen').order('created_at', { ascending: false });
+  app.innerHTML = `<div class="hd"><a class="ib" href="#/">${ic('back')}</a><h1>طلباتي</h1></div>${(data || []).map((o) => `<a class="row" href="#/order/${o.id}"><div class="t">${esc(o.service_name_ar)} – ${esc(o.package_name_ar)}${o.result_seen === false ? '<span class="resdot" title="فيه تحديث على الطلب"></span>' : ''}<em>${num(o.order_no)} · ${num(dt(o.created_at))}</em>${badge(o.status)}</div><div class="p">${money(o.total)}</div></a>`).join('') || '<div class="empty">لا توجد طلبات بعد</div>'}`;
 }
 let tick = null;
 async function viewOrder(id) {
   navBar('orders'); const o = await getOrder(id); if (!o) return (location.hash = '#/orders');
+  SB.from('notifications').update({ read: true }).eq('user_id', ME.id).eq('order_id', o.id).eq('read', false).then(() => refreshUnread());
+  let DL = null; try { const { data } = await SB.rpc('order_delivery', { p_order: id }); DL = data && data[0]; } catch (e) {}
   const f = o.field_values || {};
   app.innerHTML = `<div class="hd"><a class="ib" href="#/orders">${ic('back')}</a><h1>تفاصيل الطلب</h1></div>
   <div class="card"><div class="kv"><span>رقم الطلب</span><span>${num(o.order_no)}</span></div><div class="kv"><span>الحالة</span><span>${badge(o.status)}</span></div><div class="kv"><span>الخدمة</span><span>${esc(o.service_name_ar)}</span></div><div class="kv"><span>الباقة</span><span>${esc(o.package_name_ar)}</span></div>${Object.entries(f).map(([k, v]) => `<div class="kv"><span>${esc(k)}</span><span>${num(v)}</span></div>`).join('')}${Number(o.discount) > 0 ? `<div class="kv"><span>${o.discount_source === 'account' ? 'خصم حسابك' : 'كود الخصم ' + esc(o.promo_code)}</span><span>- ${money(o.discount)}</span></div>` : ''}<div class="kv"><span>المبلغ</span><span>${money(o.total)}</span></div><div class="kv"><span>تاريخ الطلب</span><span>${num(dt(o.created_at))}</span></div></div>
+  <div class="card"><b style="font-size:14px">محادثة الطلب</b><div id="msgs" class="msgs"><div class="sub">جارٍ التحميل…</div></div><div class="sw" style="margin-top:10px"><input class="in" id="mbody" placeholder="اكتب رسالتك…" autocomplete="off"><button class="btn s" id="msend" type="button">إرسال</button></div></div>
+  ${o.result_state && o.result_seen === false ? `<div class="card rescard ${o.result_state === 'completed' ? 'ok' : 'no'}">${o.result_state === 'completed' ? `<b class="resh">${ic('check', 22)} تم تنفيذ طلبك</b><div class="sub">الطلب اكتمل. تقدر تراجع التفاصيل أو تكلمنا لو محتاج حاجة.</div>` : `<b class="resh">${ic('x', 22)} تم رفض إثبات الدفع</b><div class="sub">راجع إثبات الدفع وارفعه تاني، أو كلمنا لو محتاج مساعدة.</div>`}</div>` : ''}
+  ${DL ? `<div class="card"><b style="font-size:14px">بيانات حسابك المسلَّم</b><div class="kv"><span>الحساب</span><span class="ltr">${esc(DL.account)}</span></div><div class="kv"><span>كلمة المرور</span><span class="ltr">${esc(DL.password)}</span></div>${DL.note ? `<div class="sub" style="margin-top:8px">${esc(DL.note)}</div>` : ''}<button class="btn o s" id="cpdlv" style="margin-top:10px">${ic('copy', 16)} نسخ بيانات الدخول</button></div>` : ''}
   ${o.due_at && !['completed', 'cancelled'].includes(o.status) ? `<div class="card"><div class="sub" style="text-align:center">الوقت المتبقي للتنفيذ</div><div class="timer" id="tm"></div></div>` : ''}
   ${['awaiting_payment', 'proof_submitted'].includes(o.status) ? `<a class="btn" href="#/pay/${o.id}">${o.status === 'awaiting_payment' ? 'إكمال الدفع' : 'تعديل إثبات الدفع'}</a><div style="height:10px"></div>` : ''}
   <a class="btn o" target="_blank" rel="noopener" href="${waLink(o.order_no)}">${ic('support')} تواصل مع خدمة العملاء بخصوص هذا الطلب</a>`;
   SUPPORT_CTX = o.order_no; navBar('orders');
+  const cpd = $('#cpdlv'); if (cpd) cpd.onclick = () => copyText('الحساب: ' + DL.account + '\nكلمة المرور: ' + DL.password);
+  const loadMsgs = async () => { const { data } = await SB.rpc('order_msg_list', { p_order: id }); const box = $('#msgs'); if (!box) return; box.innerHTML = (data || []).map((m) => `<div class="msg ${m.sender_role === 'customer' ? 'me' : ''}"><b class="mwho">${esc(m.sender_name || (m.sender_role === 'customer' ? 'العميل' : 'ادمن متجر بلس'))}</b>${esc(m.body)}<small>${num(dt(m.created_at))}</small></div>`).join('') || '<div class="sub">لا توجد رسائل بعد</div>'; box.scrollTop = box.scrollHeight; };
+  loadMsgs(); watchOrderLive(id, loadMsgs);
+  const mb = $('#msend'); if (mb) mb.onclick = async () => { const v = $('#mbody').value.trim(); if (!v) return; mb.disabled = true; const { error } = await SB.rpc('order_msg_send', { p_order: id, p_body: v }); mb.disabled = false; if (error) return toast(/thread_closed/.test(error.message) ? 'انتهت مدة محادثة هذا الطلب' : 'تعذر إرسال الرسالة', true); $('#mbody').value = ''; loadMsgs(); };
   clearInterval(tick);
   if (o.due_at) { const t = () => { const el = $('#tm'); if (!el) return clearInterval(tick); let ms = new Date(o.due_at) - Date.now(); if (ms < 0) { el.textContent = 'انتهت المدة المتوقعة'; return; } const h = Math.floor(ms / 36e5), m = Math.floor(ms / 6e4) % 60, s = Math.floor(ms / 1e3) % 60; el.innerHTML = num([h, m, s].map((x) => String(x).padStart(2, '0')).join(':')); }; t(); tick = setInterval(t, 1000); }
 }
@@ -225,19 +466,30 @@ async function viewNotifs() {
   $("#pushb").onclick = () => enablePush();
   $$('.nt').forEach((a) => (a.onclick = () => SB.from('notifications').update({ read: true }).eq('id', a.dataset.id)));
   $$('.nt').forEach((a) => { const p = a.querySelector('p'), x = a.querySelector('.xp'); if (p && x && p.scrollHeight > p.clientHeight + 1) { x.hidden = false; x.onclick = (e) => { e.preventDefault(); e.stopPropagation(); x.classList.toggle('op', p.classList.toggle('cl') === false); }; } });
-  await SB.from('notifications').update({ read: true }).eq('user_id', ME.id).eq('read', false); UNREAD = 0;
+  await SB.from('notifications').update({ read: true }).eq('user_id', ME.id).eq('read', false); UNREAD = 0; paintUnread();
 }
 function viewAccount() {
   navBar('account');
   app.innerHTML = `<div class="hd"><a class="ib" href="#/">${ic('back')}</a><h1>حسابي</h1></div><div class="card"><div class="kv"><span>الاسم</span><span>${esc(ME.full_name)}</span></div><div class="kv"><span>الهاتف</span><span>${num(ME.phone)}</span></div><div class="kv"><span>البريد</span><span class="ltr">${esc(ME.email || '')}</span></div></div><button class="btn o" id="pushb">${ic('bell', 18)} تفعيل إشعارات الجهاز</button><div style="height:10px"></div><button class="btn r" id="out">${ic('out', 18)} تسجيل الخروج</button>`;
-  $("#pushb").onclick = () => enablePush(); $('#out').onclick = async () => { await SB.auth.signOut(); ME = null; location.hash = '#/'; viewAuth(); };
+  $("#pushb").onclick = () => enablePush(); $('#out').onclick = async () => { await SB.auth.signOut(); ME = null; location.hash = '#/'; boot(); };
 }
 
 // ---------- router ----------
 async function route() {
   supportFab(false);
-  if (!ME) return;
+  if (window.__ordCh) { try { SB.removeChannel(window.__ordCh); } catch (e) {} window.__ordCh = null; }
   const h = location.hash.replace(/^#/, '') || '/'; const p = h.split('/').filter(Boolean);
+  if (!ME) {
+    const pub = !p.length || p[0] === 'cat' || p[0] === 'service';
+    if (!pub && p[0] !== 'signup') { return goAuth('#' + h, 'login'); }
+    if (p[0] === 'signup') return viewAuth('signup');
+    window.scrollTo(0, 0); $('#nav').hidden = false;
+    try {
+      if (!p.length) await viewHome(); else if (p[0] === 'cat') viewCat(p[1]); else viewService(p[1]);
+      supportFab(true); spExtras();
+    } catch (e) { console.error(e); app.innerHTML = '<div class="empty">حدث خطأ، حاول مرة أخرى</div>'; }
+    return;
+  }
   window.scrollTo(0, 0);
   try {
     if (!p.length) await viewHome();
@@ -249,20 +501,23 @@ async function route() {
     else if (p[0] === 'orders') await viewOrders();
     else if (p[0] === 'notifications') await viewNotifs();
     else if (p[0] === 'account') viewAccount();
+    else if (p[0] === 'tickets') await viewTickets();
+    else if (p[0] === 'ticket') await viewTicket(p[1]);
     else await viewHome();
-    spExtras();
+    supportFab(true); spExtras();
   } catch (e) { console.error(e); app.innerHTML = '<div class="empty">حدث خطأ، حاول مرة أخرى</div>'; }
 }
 async function boot() {
   try { const PN0 = window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.PushNotifications; if (PN0 && Capacitor.isNativePlatform && Capacitor.isNativePlatform()) { const st0 = await PN0.checkPermissions(); if (st0.receive !== 'granted') await PN0.requestPermissions(); try { await PN0.createChannel({ id: 'sp_alert', name: 'إشعارات متجر بلس', description: 'إشعارات الطلبات والعروض', importance: 5, vibration: true, visibility: 1 }); } catch (e2) {} } } catch (e) { console.error(e); }
   const { data: { session } } = await SB.auth.getSession();
-  if (!session) { ME = null; return viewAuth(); }
+  if (!session) { ME = null; const [s0] = await Promise.all([getSettings(), loadCatalog()]); SETTINGS = s0; return route(); }
   ME = await myProfile();
-  if (!ME) { await SB.auth.signOut(); return viewAuth(); }
-  if (ME.role === 'admin') { location.replace('admin.html'); return; }
+  if (!ME) { await SB.auth.signOut(); const [s0] = await Promise.all([getSettings(), loadCatalog()]); SETTINGS = s0; return route(); }
   const [s] = await Promise.all([getSettings(), loadCatalog(), refreshUnread()]); SETTINGS = s;
+  watchNotifs();
   reportBuild();
   if ((window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform()) || ('Notification' in window && Notification.permission === 'granted' && VAPID_PUBLIC)) enablePush(true).catch(() => {});
+  if (NEXT) { const n = NEXT; NEXT = null; if (location.hash !== n) { location.hash = n; return; } }
   await route();
 }
 window.addEventListener('hashchange', route);
@@ -308,16 +563,11 @@ function tone(f, t0, d, v) { try { const C = SND.ctx || (SND.ctx = new (window.A
 function nativeSnd(name) { try { const P = window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.SpSound; if (P && Capacitor.isNativePlatform && Capacitor.isNativePlatform()) { P.play({ name }); return true; } } catch (e) {} return false; }
 function clickSound() { if (!nativeSnd('click')) tone(1100, 0, 0.05, 0.12); }
 function paidSound() { if (!nativeSnd('chime')) { tone(784, 0, 0.18, 0.3); tone(1047, 0.16, 0.18, 0.3); tone(1319, 0.32, 0.35, 0.3); } setTimeout(() => { if (nativeSnd('paid')) return; try { const au = new Audio('sounds/paid.mp3'); au.play().catch(() => {}); } catch (e) {} }, 750); }
-document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('button,a,.row,.svc,.btn,.nav,label.up,[role=button]')) clickSound(); }, true);
-(function splash() {
-  const d = document.createElement('div'); d.id = 'splash';
-  d.innerHTML = '<img src="logo.png" alt=""><h1>أهلا بك في متجر بلس</h1><p dir="ltr">Ali Henish</p>';
-  document.body.appendChild(d);
-  setTimeout(() => { d.classList.add('out'); setTimeout(() => d.remove(), 700); }, 5000);
-})();
+/* click sound disabled for marketplace feel */
+/* splash removed */
 
 function spExtras() {
-  if (!ME) return;
+  return;
   if (!document.getElementById('wach')) {
     const w = document.createElement('a'); w.id = 'wach'; w.target = '_blank'; w.rel = 'noopener'; w.href = 'https://whatsapp.com/channel/0029VbFCRAcGufIto4tiC33L'; w.setAttribute('aria-label', 'قناة الواتساب');
     w.innerHTML = '<svg viewBox="0 0 24 24" width="24" height="24"><circle cx="12" cy="12" r="12" fill="#25D366"/><path fill="#fff" d="M12 5.2a6.8 6.8 0 0 0-5.8 10.3L5.2 19l3.6-.9A6.8 6.8 0 1 0 12 5.2zm3.7 9.6c-.2.5-1 .9-1.4 1-.4 0-.8.2-2.7-.6-2.3-1-3.7-3.3-3.8-3.4-.1-.2-.9-1.2-.9-2.3s.6-1.6.8-1.8c.2-.2.4-.3.6-.3h.4c.1 0 .3 0 .5.4l.7 1.7c.1.1.1.3 0 .4l-.3.4-.3.3c-.1.1-.2.3-.1.5.1.2.6 1 1.3 1.6.9.8 1.6 1 1.8 1.1.2.1.3.1.4-.1l.6-.7c.1-.2.3-.2.5-.1l1.6.8c.2.1.3.2.4.3 0 .2 0 .6-.2 1.1z"/></svg><span>قناة الواتساب</span>';
