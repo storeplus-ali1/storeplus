@@ -43,10 +43,35 @@ async function loadCat() {
   const [c, s, p] = await Promise.all([SB.from('categories').select('*').order('sort'), SB.from('services').select('*').order('id'), SB.from('packages').select('*').order('sort')]);
   CATS = c.data || []; SVCS = s.data || []; PKGS = p.data || []; await loadProfits();
 }
+async function needMFA() {
+  try {
+    const aal = await SB.auth.mfa.getAuthenticatorAssuranceLevel();
+    if (!aal.data || aal.data.currentLevel === 'aal2') return null;
+    const lv = await SB.auth.mfa.listFactors();
+    const verified = ((lv.data && lv.data.all) || []).filter((f) => f.status === 'verified' && f.factor_type === 'totp');
+    return verified.length ? verified[0].id : null;
+  } catch (e) { return null; }
+}
+function viewMFA(factorId) {
+  $('#nav').hidden = true;
+  app.innerHTML = `<div class="auth"><img class="logo" src="logo.png"><h1>رمز التحقق</h1><p class="sub">اكتب الرمز المكوّن من 6 أرقام من تطبيق المصادقة</p>
+  <form id="mf" style="margin-top:18px"><input class="in ltr" name="c" inputmode="numeric" maxlength="6" autocomplete="one-time-code" required>
+  <button class="btn" style="width:100%;margin-top:18px">تحقق</button></form>
+  <button class="btn o s" id="mout" style="width:100%;margin-top:10px">خروج</button></div>`;
+  $('#mout').onclick = async () => { await SB.auth.signOut(); viewLogin(); };
+  $('#mf').onsubmit = async (e) => {
+    e.preventDefault();
+    const r = await SB.auth.mfa.challengeAndVerify({ factorId, code: e.target.c.value.trim() });
+    if (r.error) return toast('الرمز غير صحيح', true);
+    boot();
+  };
+}
 async function boot() {
   const p = await myProfile();
   if (!p) return viewLogin();
   if (p.role !== 'admin') { await SB.auth.signOut(); viewLogin(); return toast('هذا الحساب ليس حساب مشرف', true); }
+  const mfaFactor = await needMFA();
+  if (mfaFactor) return viewMFA(mfaFactor);
   ME = p; await loadCat(); ensureSearch(); mountAssistant(); watchAdminLive(); route();
   if (window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform()) enablePush(true).catch(() => {});
 }
