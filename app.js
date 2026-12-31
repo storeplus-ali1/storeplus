@@ -25,6 +25,7 @@ function navBar(active) {
   const wa = waLink();
   const nv = $('#nav'); if (nv) { nv.hidden = true; nv.innerHTML = ''; nv.style.display = 'none'; }
   paintUnread();
+  setTimeout(paintUnread, 60); setTimeout(paintUnread, 500);
 }
 function paintUnread() {
   const put = (sel, n) => $$(sel).forEach((b) => { if (n > 0) { b.hidden = false; b.textContent = n > 99 ? '99+' : String(n); } else { b.hidden = true; b.textContent = ''; } });
@@ -248,7 +249,7 @@ async function viewHome(catId) {
       <p>${esc(SETTINGS.site_hero_text || 'تصفح الأقسام، اختار الخدمة والباقة، وادفع عبر فودافون كاش. تابع طلبك خطوة بخطوة من المتصفح.')}</p>
       <div class="hero2-tr"><span>${ic('check', 15)} أسعار واضحة</span><span>${ic('check', 15)} تفعيل سريع</span><span>${ic('check', 15)} متابعة الطلب</span></div>
     </div>
-    <div class="hero2-art"><img src="logo.png" alt=""></div>
+    <div class="hero2-art glow"><img src="logo.png" alt="متجر بلس"></div>
   </section>
   <div id="qres" class="qres" hidden></div>
   <section class="sect2">

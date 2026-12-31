@@ -479,3 +479,8 @@ body.ad #app{padding-top:8px}
 
 .hint{font-size:12px;color:#8fa6d4;margin-top:6px;line-height:1.7}
 .hint.bad{color:#ff6b6b;font-weight:700}
+
+/* logo glow: soft pulse every 3s, honours reduced motion */
+@keyframes spGlow{0%,100%{filter:drop-shadow(0 0 2px rgba(0,200,255,.10)) drop-shadow(0 8px 22px rgba(0,0,0,.35));opacity:.97}45%{filter:drop-shadow(0 0 22px rgba(0,200,255,.55)) drop-shadow(0 0 54px rgba(20,70,255,.35));opacity:1}}
+.hero2-art.glow img{animation:spGlow 3s ease-in-out infinite;will-change:filter,opacity}
+@media (prefers-reduced-motion: reduce){.hero2-art.glow img{animation:none}}
