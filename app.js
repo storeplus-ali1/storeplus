@@ -95,6 +95,18 @@ function checkSignupName(v) {
   if (nm.split(/\s+/).filter(Boolean).length < 3) return 'اكتب الاسم ثلاثي: ثلاث كلمات على الأقل';
   return '';
 }
+function normPhone(v) {
+  return String(v || '').replace(/[\s\-().]/g, '').replace(/^00/, '+');
+}
+function checkSignupPhone(v) {
+  const p = normPhone(v);
+  if (!p) return 'اكتب رقم هاتفك';
+  if (!/^\+?[0-9]+$/.test(p)) return 'رقم الهاتف لازم يكون أرقام فقط، من غير حروف';
+  const digits = p.replace(/^\+/, '');
+  if (digits.length < 8) return 'رقم الهاتف قصير جدًا، راجع الرقم';
+  if (digits.length > 15) return 'رقم الهاتف طويل جدًا، راجع الرقم';
+  return '';
+}
 function checkSignupPw(v) {
   const pw = String(v || '');
   if (pw.length < 8) return 'كلمة المرور لازم تكون 8 أحرف على الأقل';
@@ -109,7 +121,7 @@ function viewAuth(mode = (location.hash === '#/signup' ? 'signup' : 'login')) {
   <div class="chips"><span>${ic('bell', 16)} إشعارات فورية</span><span>${ic('check', 16)} تأكيد الدفع</span><span>${ic('clock', 16)} تنفيذ خلال 24 ساعة</span></div></div>
   <div class="tabs" style="margin-top:18px"><button class="${mode === 'login' ? 'on' : ''}" id="t1">تسجيل الدخول</button><button class="${mode === 'signup' ? 'on' : ''}" id="t2">حساب جديد</button></div>
   <form id="f">
-  ${mode === 'signup' ? `<label class="lbl">رقم الهاتف</label><input class="in ltr" name="phone" required inputmode="numeric" pattern="01[0-9]{9}" placeholder="01XXXXXXXXX" autocomplete="tel">
+  ${mode === 'signup' ? `<label class="lbl">رقم الهاتف</label><input class="in ltr" name="phone" required type="tel" placeholder="01XXXXXXXXX أو +20XXXXXXXXXX" autocomplete="tel"><div class="hint" id="hintPhone">اكتب رقم هاتف صحيح: مصري 01XXXXXXXXX أو دولي بمقدمة +.</div>
   <label class="lbl">الاسم الثلاثي</label><input class="in" name="name" required autocomplete="name" placeholder="مثال: محمد أحمد علي"><div class="hint" id="hintName">اكتب اسمك ثلاثي بالعربي: ثلاث كلمات على الأقل، من غير أرقام أو حروف إنجليزية.</div>` : ''}
   ${mode === 'login' ? '<label class="lbl">رقم الهاتف</label><input class="in ltr" name="email" required inputmode="numeric" autocomplete="username" placeholder="01XXXXXXXXX">' : ''}
   <label class="lbl">كلمة المرور</label><input class="in ltr" type="password" name="pw" required minlength="8" autocomplete="${mode === 'login' ? 'current-password' : 'new-password'}">${mode === 'signup' ? '<div class="hint" id="hintPw">كلمة المرور 8 أحرف على الأقل، وتحتوي حروف وأرقام مع بعض.</div>' : ''}
@@ -132,9 +144,11 @@ function viewAuth(mode = (location.hash === '#/signup' ? 'signup' : 'login')) {
       }
       if (error) { toast('رقم الهاتف أو كلمة المرور غير صحيحة', true); b.disabled = false; return; }
     } else {
+      const phErr = checkSignupPhone(d.phone);
+      if (phErr) { const hp = $('#hintPhone'); if (hp) { hp.textContent = phErr; hp.className = 'hint bad'; } toast(phErr, true); b.disabled = false; return; }
       const nErr = checkSignupName(d.name), pErr = checkSignupPw(d.pw);
       if (nErr || pErr) { const el = $('#hintName'); const ep = $('#hintPw'); if (nErr && el) { el.textContent = nErr; el.className = 'hint bad'; } if (pErr && ep) { ep.textContent = pErr; ep.className = 'hint bad'; } toast(nErr || pErr, true); b.disabled = false; return; }
-      const { data, error } = await SB.auth.signUp({ email: 'scary01099283934+p' + d.phone.replace(/\D/g, '').slice(-10) + '@gmail.com', password: d.pw, options: { data: { full_name: d.name.trim(), phone: d.phone.trim() } } });
+      const { data, error } = await SB.auth.signUp({ email: 'scary01099283934+p' + normPhone(d.phone).replace(/\D/g, '') + '@gmail.com', password: d.pw, options: { data: { full_name: d.name.trim(), phone: normPhone(d.phone) } } });
       if (error) { if (/already|registered|Database error/i.test(error.message)) { viewAuth('login'); const ef = $('#f') && $('#f').querySelector('[name=email]'); if (ef) ef.value = (d.phone || '').trim(); toast('رقم الهاتف مسجل من قبل، اكتب كلمة المرور وسجّل الدخول'); return; } toast('تعذر إنشاء الحساب: ' + error.message, true); b.disabled = false; return; }
       if (!data.session) { app.innerHTML = '<div class="auth"><h1>تحقق من بريدك</h1><div class="sub">أرسلنا رابط تأكيد إلى بريدك الإلكتروني. افتحه ثم سجّل الدخول.</div></div>'; return; }
     }
