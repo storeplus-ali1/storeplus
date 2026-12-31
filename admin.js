@@ -25,8 +25,15 @@ function viewLogin() {
   $('#f').onsubmit = async (e) => {
     e.preventDefault();
     const email = e.target.u.value.trim() === 'Ali Henish' ? ADMIN_EMAIL : e.target.u.value.trim();
+    const key = email.toLowerCase();
+    const lockMsg = (secs) => { const s = Number(secs || 0); return 'محاولات دخول كتير، جرّب تاني بعد ' + (s >= 60 ? Math.ceil(s / 60) + ' دقيقة' : s + ' ثانية'); };
+    try { const { data: chk } = await SB.rpc('login_check', { p_phone: key }); if (chk && chk.locked) return toast(lockMsg(chk.retry_after), true); } catch (e1) {}
     const { error } = await SB.auth.signInWithPassword({ email, password: e.target.p.value });
-    if (error) return toast('بيانات الدخول غير صحيحة', true);
+    if (error) {
+      try { const { data: f } = await SB.rpc('login_fail', { p_phone: key }); if (f && f.locked) return toast(lockMsg(f.retry_after), true); } catch (e2) {}
+      return toast('بيانات الدخول غير صحيحة', true);
+    }
+    try { await SB.rpc('login_ok', { p_phone: key }); } catch (e3) {}
     boot();
   };
 }
