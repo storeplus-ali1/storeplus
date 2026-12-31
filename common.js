@@ -65,10 +65,18 @@ async function getSettings() {
   const o = {}; (data || []).forEach((r) => (o[r.key] = r.value)); return o;
 }
 async function myProfile() {
-  const { data: { user } } = await SB.auth.getUser();
-  if (!user) return null;
-  const { data } = await SB.from('profiles').select('*').eq('id', user.id).single();
-  return data;
+  var cached = null;
+  try { cached = JSON.parse(localStorage.getItem('sp_admin_me') || 'null'); } catch (e) {}
+  var sess = null;
+  try { var r = await SB.auth.getSession(); sess = r && r.data && r.data.session; } catch (e) {}
+  var uid = sess && sess.user && sess.user.id;
+  if (!uid) { try { localStorage.removeItem('sp_admin_me'); } catch (e) {} return null; }
+  try {
+    var q = await SB.from('profiles').select('*').eq('id', uid).single();
+    if (q && q.data) { try { localStorage.setItem('sp_admin_me', JSON.stringify(q.data)); } catch (e) {} return q.data; }
+  } catch (e) {}
+  if (cached && cached.id === uid) return cached;
+  return null;
 }
 
 // ---- Web Push ----
@@ -80,6 +88,7 @@ async function enablePush(quiet) {
     try {
       let st = await PN.checkPermissions(); if (st.receive !== 'granted') st = await PN.requestPermissions();
       if (st.receive !== 'granted') { T('لم يتم السماح بالإشعارات', true); return false; }
+      try { await PN.createChannel({ id: 'sp_sound', name: 'إشعارات متجر بلس', description: 'تنبيهات الطلبات والشكاوى', importance: 5, sound: 'notify', vibration: true, visibility: 1 }); } catch (e) {}
       try { await PN.createChannel({ id: 'sp_alert', name: 'إشعارات متجر بلس', description: 'إشعارات الطلبات والعروض', importance: 5, vibration: true, visibility: 1 }); } catch (e) {}
       await PN.removeAllListeners();
       PN.addListener('registration', async (t) => {

@@ -1,13 +1,31 @@
 // Store Plus admin panel
 const app = $('#app');
 const ADMIN_EMAIL = 'scary01099283934+admin@gmail.com'; // login username "Ali Henish" maps to this
-let ME = null, CATS = [], SVCS = [], PKGS = [];
+let ME = null, CATS = [], SVCS = [], PKGS = [], NB = { orders: 0, tickets: 0 };
 const TYPES = { new_offer: 'عرض جديد', new_service: 'خدمة جديدة', discount: 'خصم', important: 'تنبيه مهم' };
 const ACTS = { order_created: 'إنشاء الطلب', proof_submitted: 'رفع إثبات الدفع', payment_confirmed: 'تأكيد الدفع', payment_rejected: 'رفض إثبات الدفع', status_in_progress: 'بدء التنفيذ', status_completed: 'إكمال الطلب', status_cancelled: 'إلغاء الطلب', order_deleted: 'حذف طلب', broadcast_deleted: 'حذف إشعار', service_deleted: 'حذف خدمة', notifications_cleared: 'مسح كل الإشعارات', customer_banned: 'حظر عميل', customer_unbanned: 'إلغاء حظر عميل', customer_deleted: 'حذف عميل', customer_password_reset: 'تغيير كلمة مرور عميل', customer_created: 'إنشاء حساب عميل', customer_discount_set: 'تعديل خصم عميل' };
+async function refreshAdminBadges() {
+  if (!ME) return;
+  try {
+    const { data } = await SB.from('notifications').select('id,url,read,type').eq('user_id', ME.id).eq('read', false).limit(200);
+    const rows = data || [];
+    NB.orders = rows.filter((n) => /^#\/order/.test(n.url || '') || ['admin_new_order', 'admin_receipt', 'admin_order_msg'].indexOf(n.type) > -1).length;
+    NB.tickets = rows.filter((n) => /^#\/ticket/.test(n.url || '') || n.type === 'admin_ticket').length;
+  } catch (e) {}
+  const cur = (location.hash || '').replace(/^#\//, '').split('/')[0] || 'dash';
+  nav(cur);
+}
+async function markRead(prefix, id) {
+  try { await SB.from('notifications').update({ read: true }).eq('user_id', ME.id).eq('read', false).eq('url', prefix + id); } catch (e) {}
+  refreshAdminBadges();
+}
 function nav(a) {
   const t = [['dash', 'الرئيسية', 'chart'], ['orders', 'الطلبات', 'orders'], ['tickets', 'الشكاوى', 'support'], ['services', 'الخدمات', 'tag'], ['cats', 'القوائم', 'orders'], ['customers', 'العملاء', 'users'], ['notify', 'الإشعارات', 'bell'], ['settings', 'الإعدادات', 'gear']];
   $('#nav').hidden = !ME;
-  $('#nav').innerHTML = t.map(([k, l, i]) => `<a href="#/${k}" class="${a === k ? 'on' : ''}">${ic(i)}<span>${l}</span></a>`).join('');
+  $('#nav').innerHTML = t.map(([k, l, i]) => {
+    const n = k === 'orders' ? NB.orders : k === 'tickets' ? NB.tickets : 0;
+    return `<a href="#/${k}" class="${a === k ? 'on' : ''}">${ic(i)}<span>${l}</span>${n > 0 ? `<i class="nbadge2">${n > 99 ? '99+' : n}</i>` : ''}</a>`;
+  }).join('');
 }
 const head = (t, back) => `<div class="hd">${back ? `<a class="ib" href="${back}">${ic('back')}</a>` : ''}<h1>${t}</h1></div>`;
 const FN = SUPABASE_URL + '/functions/v1/push-flush';
@@ -72,7 +90,7 @@ async function boot() {
   if (p.role !== 'admin') { await SB.auth.signOut(); viewLogin(); return toast('هذا الحساب ليس حساب مشرف', true); }
   const mfaFactor = await needMFA();
   if (mfaFactor) return viewMFA(mfaFactor);
-  ME = p; await loadCat(); ensureSearch(); mountAssistant(); watchAdminLive(); route();
+  ME = p; await loadCat(); ensureSearch(); mountAssistant(); watchAdminLive(); route(); refreshAdminBadges();
   if (window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform()) enablePush(true).catch(() => {});
 }
 
@@ -205,6 +223,7 @@ async function vOrders(f) { if (f) OFILT = f;
 }
 async function vOrder(id) {
   nav('orders'); loading();
+  markRead('#/order/', id);
   const { data: o } = await SB.from('orders').select('*').eq('id', id).single();
   if (!o) return (location.hash = '#/orders');
   const [{ data: u }, { data: lg }] = await Promise.all([SB.from('profiles').select('full_name,phone,email').eq('id', o.user_id).single(), SB.from('audit_log').select('*').eq('order_id', id).order('created_at', { ascending: false })]);
@@ -258,6 +277,7 @@ async function vTickets() {
 }
 async function vTicket(id) {
   nav('tickets');
+  markRead('#/ticket/', id);
   const { data } = await SB.rpc('ticket_msgs', { p_ticket: id });
   app.innerHTML = `${head('الشكوى', '#/tickets')}<div class="card"><div id="msgs" class="msgs">${(data || []).map((m) => `<div class="msg ${m.sender_role === 'admin' ? 'me' : ''}">${esc(m.body)}<small>${num(dt(m.created_at))}</small></div>`).join('') || '<div class="sub">لا توجد رسائل</div>'}</div>
   <div class="sw" style="margin-top:10px"><input class="in" id="tb" placeholder="اكتب ردك للعميل…" autocomplete="off"><button class="btn s" id="ts" type="button">إرسال</button></div></div>`;
