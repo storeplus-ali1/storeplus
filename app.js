@@ -222,7 +222,7 @@ const waChannelCard = () => `<section class="sect2"><a class="wach" href="${WA_C
 const svcBadge = (s) => (s.featured ? 'الأكثر طلبًا' : 'متاح');
 const STORE_WA = () => waLink();
 function storeHeader() {
-  return `<header><a href="#/"><img src="logo.png" alt="متجر بلس"></a>${ME ? `<span class="hb"><a class="btn o" href="#/notifications">الإشعارات<i class="nbadge" hidden></i></a><a class="btn o" href="#/orders">طلباتي<i class="obadge" hidden></i></a><a class="btn o" href="#/tickets">الشكاوى<i class="tdot" hidden></i></a><a class="btn" href="#/account">حسابي</a></span>` : `<a class="btn" href="javascript:goAuth(null,'login')">تسجيل الدخول</a>`}</header>`;
+  return `<header><a href="#/"><img src="logo.png" alt="متجر بلس"></a>${ME ? `<span class="hb"><a class="btn o" href="#/orders">طلباتي<i class="obadge" hidden></i></a><a class="btn o" href="#/tickets">الشكاوى<i class="tdot" hidden></i></a><a class="btn" href="#/account">حسابي</a></span>` : `<a class="btn" href="javascript:goAuth(null,'login')">تسجيل الدخول</a>`}</header>`;
 }
 const DEF_STEPS = ['اختار الاشتراك والباقة', 'سجّل دخولك مرة واحدة عند أول طلب', 'حوّل المبلغ وارفع صورة الإيصال', 'تابع الطلب لحد ما يتفعّل'];
 async function viewHome(catId) {
@@ -239,7 +239,7 @@ async function viewHome(catId) {
   <header class="hdr2">
     <a class="hdr2-logo" href="#/"><img src="logo.png" alt="متجر بلس"></a>
     <div class="hdr2-search"><input id="q" placeholder="ابحث عن خدمة أو اشتراك…" autocomplete="off"><span>${ic('search', 18)}</span></div>
-    <div class="hdr2-act"><a class="btn2 ghost hdr-ic" href="#/notifications" aria-label="الإشعارات" title="الإشعارات">${ic('bell', 18)}<span class="hdr-lbl">الإشعارات</span><i class="nbadge" hidden></i></a><a class="btn2 ghost hdr-ic hdr-orders" href="#/orders" aria-label="طلباتي" title="طلباتي">${ic('orders', 18)}<span class="hdr-lbl">طلباتي</span><i class="obadge" hidden></i></a>${ME ? `<a class="btn2 ghost hdr-ic hdr-tickets" href="#/tickets" aria-label="الشكاوى" title="الشكاوى">${ic('support', 18)}<span class="hdr-lbl">الشكاوى</span><i class="tdot" hidden></i></a><a class="btn2 ghost hdr-ic" href="#/account" aria-label="حسابي" title="حسابي">${ic('user', 18)}<span class="hdr-lbl">حسابي</span></a>` : `<a class="btn2" href="javascript:goAuth(null,'login')">تسجيل الدخول</a>`}</div>
+    <div class="hdr2-act"><a class="btn2 ghost hdr-ic hdr-orders" href="#/orders" aria-label="طلباتي" title="طلباتي">${ic('orders', 18)}<span class="hdr-lbl">طلباتي</span><i class="obadge" hidden></i></a>${ME ? `<a class="btn2 ghost hdr-ic hdr-tickets" href="#/tickets" aria-label="الشكاوى" title="الشكاوى">${ic('support', 18)}<span class="hdr-lbl">الشكاوى</span><i class="tdot" hidden></i></a><a class="btn2 ghost hdr-ic" href="#/account" aria-label="حسابي" title="حسابي">${ic('user', 18)}<span class="hdr-lbl">حسابي</span></a>` : `<a class="btn2" href="javascript:goAuth(null,'login')">تسجيل الدخول</a>`}</div>
   </header>
   <section class="hero2">
     <div class="hero2-in">
@@ -290,7 +290,7 @@ function viewCatPage(id) {
   <header class="hdr2">
     <a class="hdr2-logo" href="#/"><img src="logo.png" alt="متجر بلس"></a>
     <div class="hdr2-search"><input id="hq" placeholder="ابحث عن خدمة…" autocomplete="off"><span>${ic('search', 18)}</span></div>
-    <div class="hdr2-act"><a class="btn2 ghost hdr-ic" href="#/notifications" aria-label="الإشعارات" title="الإشعارات">${ic('bell', 18)}<span class="hdr-lbl">الإشعارات</span><i class="nbadge" hidden></i></a><a class="btn2 ghost hdr-ic hdr-orders" href="#/orders" aria-label="طلباتي" title="طلباتي">${ic('orders', 18)}<span class="hdr-lbl">طلباتي</span><i class="obadge" hidden></i></a>${ME ? `<a class="btn2 ghost hdr-ic hdr-tickets" href="#/tickets" aria-label="الشكاوى" title="الشكاوى">${ic('support', 18)}<span class="hdr-lbl">الشكاوى</span><i class="tdot" hidden></i></a><a class="btn2 ghost hdr-ic" href="#/account" aria-label="حسابي" title="حسابي">${ic('user', 18)}<span class="hdr-lbl">حسابي</span></a>` : `<a class="btn2" href="javascript:goAuth(null,'login')">تسجيل الدخول</a>`}</div>
+    <div class="hdr2-act"><a class="btn2 ghost hdr-ic hdr-orders" href="#/orders" aria-label="طلباتي" title="طلباتي">${ic('orders', 18)}<span class="hdr-lbl">طلباتي</span><i class="obadge" hidden></i></a>${ME ? `<a class="btn2 ghost hdr-ic hdr-tickets" href="#/tickets" aria-label="الشكاوى" title="الشكاوى">${ic('support', 18)}<span class="hdr-lbl">الشكاوى</span><i class="tdot" hidden></i></a><a class="btn2 ghost hdr-ic" href="#/account" aria-label="حسابي" title="حسابي">${ic('user', 18)}<span class="hdr-lbl">حسابي</span></a>` : `<a class="btn2" href="javascript:goAuth(null,'login')">تسجيل الدخول</a>`}</div>
   </header>
   <div class="crumb"><a href="#/">الرئيسية</a><span>${ic('back', 14)}</span><b>${esc(c.name_ar)}</b></div>
   <section class="sect2">
@@ -322,7 +322,7 @@ function viewService(id) {
   <header class="hdr2">
     <a class="hdr2-logo" href="#/"><img src="logo.png" alt="متجر بلس"></a>
     <div class="hdr2-search"><input id="hq" placeholder="ابحث عن خدمة…" autocomplete="off"><span>${ic('search', 18)}</span></div>
-    <div class="hdr2-act"><a class="btn2 ghost hdr-ic" href="#/notifications" aria-label="الإشعارات" title="الإشعارات">${ic('bell', 18)}<span class="hdr-lbl">الإشعارات</span><i class="nbadge" hidden></i></a><a class="btn2 ghost hdr-ic hdr-orders" href="#/orders" aria-label="طلباتي" title="طلباتي">${ic('orders', 18)}<span class="hdr-lbl">طلباتي</span><i class="obadge" hidden></i></a>${ME ? `<a class="btn2 ghost hdr-ic hdr-tickets" href="#/tickets" aria-label="الشكاوى" title="الشكاوى">${ic('support', 18)}<span class="hdr-lbl">الشكاوى</span><i class="tdot" hidden></i></a><a class="btn2 ghost hdr-ic" href="#/account" aria-label="حسابي" title="حسابي">${ic('user', 18)}<span class="hdr-lbl">حسابي</span></a>` : `<a class="btn2" href="javascript:goAuth(null,'login')">تسجيل الدخول</a>`}</div>
+    <div class="hdr2-act"><a class="btn2 ghost hdr-ic hdr-orders" href="#/orders" aria-label="طلباتي" title="طلباتي">${ic('orders', 18)}<span class="hdr-lbl">طلباتي</span><i class="obadge" hidden></i></a>${ME ? `<a class="btn2 ghost hdr-ic hdr-tickets" href="#/tickets" aria-label="الشكاوى" title="الشكاوى">${ic('support', 18)}<span class="hdr-lbl">الشكاوى</span><i class="tdot" hidden></i></a><a class="btn2 ghost hdr-ic" href="#/account" aria-label="حسابي" title="حسابي">${ic('user', 18)}<span class="hdr-lbl">حسابي</span></a>` : `<a class="btn2" href="javascript:goAuth(null,'login')">تسجيل الدخول</a>`}</div>
   </header>
   <div class="crumb"><a href="#/">الرئيسية</a><span>${ic('back', 14)}</span>${c.id ? `<a href="#/cat/${c.id}">${esc(c.name_ar)}</a><span>${ic('back', 14)}</span>` : ''}<b>${esc(s.name_ar)}</b></div>
   <div class="svcpage">
