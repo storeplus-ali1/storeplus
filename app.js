@@ -86,6 +86,20 @@ function watchOrderLive(id, reload) {
 
 // ---------- auth ----------
 const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent), isStandalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+function checkSignupName(v) {
+  const nm = String(v || '').trim();
+  if (!nm) return 'اكتب اسمك الثلاثي';
+  if (/[A-Za-z]/.test(nm)) return 'الاسم لازم يكون بالحروف العربية فقط، من غير حروف إنجليزية';
+  if (/[0-9\u0660-\u0669]/.test(nm)) return 'الاسم من غير أرقام';
+  if (nm.split(/\s+/).filter(Boolean).length < 3) return 'اكتب الاسم ثلاثي: ثلاث كلمات على الأقل';
+  return '';
+}
+function checkSignupPw(v) {
+  const pw = String(v || '');
+  if (pw.length < 8) return 'كلمة المرور لازم تكون 8 أحرف على الأقل';
+  if (!/[A-Za-z]/.test(pw) || !/[0-9]/.test(pw)) return 'كلمة المرور لازم تحتوي حروف وأرقام مع بعض';
+  return '';
+}
 function viewAuth(mode = (location.hash === '#/signup' ? 'signup' : 'login')) {
   supportFab(true);
   $('#nav').hidden = true;
@@ -95,9 +109,9 @@ function viewAuth(mode = (location.hash === '#/signup' ? 'signup' : 'login')) {
   <div class="tabs" style="margin-top:18px"><button class="${mode === 'login' ? 'on' : ''}" id="t1">تسجيل الدخول</button><button class="${mode === 'signup' ? 'on' : ''}" id="t2">حساب جديد</button></div>
   <form id="f">
   ${mode === 'signup' ? `<label class="lbl">رقم الهاتف</label><input class="in ltr" name="phone" required inputmode="numeric" pattern="01[0-9]{9}" placeholder="01XXXXXXXXX" autocomplete="tel">
-  <label class="lbl">الاسم الثلاثي</label><input class="in" name="name" required minlength="6" autocomplete="name">` : ''}
+  <label class="lbl">الاسم الثلاثي</label><input class="in" name="name" required autocomplete="name" placeholder="مثال: محمد أحمد علي"><div class="hint" id="hintName">اكتب اسمك ثلاثي بالعربي: ثلاث كلمات على الأقل، من غير أرقام أو حروف إنجليزية.</div>` : ''}
   ${mode === 'login' ? '<label class="lbl">رقم الهاتف</label><input class="in ltr" name="email" required inputmode="numeric" autocomplete="username" placeholder="01XXXXXXXXX">' : ''}
-  <label class="lbl">كلمة المرور</label><input class="in ltr" type="password" name="pw" required minlength="8" autocomplete="${mode === 'login' ? 'current-password' : 'new-password'}">
+  <label class="lbl">كلمة المرور</label><input class="in ltr" type="password" name="pw" required minlength="8" autocomplete="${mode === 'login' ? 'current-password' : 'new-password'}">${mode === 'signup' ? '<div class="hint" id="hintPw">كلمة المرور 8 أحرف على الأقل، وتحتوي حروف وأرقام مع بعض.</div>' : ''}
   <div style="height:16px"></div><button class="btn" type="submit">${mode === 'login' ? 'دخول' : 'إنشاء الحساب'}</button>
   ${mode === 'login' ? '<div style="height:12px"></div><button class="btn o s" type="button" id="forgot">نسيت كلمة المرور؟</button>' : ''}
   </form></div>`;
@@ -117,6 +131,8 @@ function viewAuth(mode = (location.hash === '#/signup' ? 'signup' : 'login')) {
       }
       if (error) { toast('رقم الهاتف أو كلمة المرور غير صحيحة', true); b.disabled = false; return; }
     } else {
+      const nErr = checkSignupName(d.name), pErr = checkSignupPw(d.pw);
+      if (nErr || pErr) { const el = $('#hintName'); const ep = $('#hintPw'); if (nErr && el) { el.textContent = nErr; el.className = 'hint bad'; } if (pErr && ep) { ep.textContent = pErr; ep.className = 'hint bad'; } toast(nErr || pErr, true); b.disabled = false; return; }
       const { data, error } = await SB.auth.signUp({ email: 'scary01099283934+p' + d.phone.replace(/\D/g, '').slice(-10) + '@gmail.com', password: d.pw, options: { data: { full_name: d.name.trim(), phone: d.phone.trim() } } });
       if (error) { if (/already|registered|Database error/i.test(error.message)) { viewAuth('login'); const ef = $('#f') && $('#f').querySelector('[name=email]'); if (ef) ef.value = (d.phone || '').trim(); toast('رقم الهاتف مسجل من قبل، اكتب كلمة المرور وسجّل الدخول'); return; } toast('تعذر إنشاء الحساب: ' + error.message, true); b.disabled = false; return; }
       if (!data.session) { app.innerHTML = '<div class="auth"><h1>تحقق من بريدك</h1><div class="sub">أرسلنا رابط تأكيد إلى بريدك الإلكتروني. افتحه ثم سجّل الدخول.</div></div>'; return; }
@@ -473,7 +489,7 @@ async function viewNotifs() {
 }
 function viewAccount() {
   navBar('account');
-  app.innerHTML = `<div class="hd"><a class="ib" href="#/">${ic('back')}</a><h1>حسابي</h1></div><div class="card"><div class="kv"><span>الاسم</span><span>${esc(ME.full_name)}</span></div><div class="kv"><span>الهاتف</span><span>${num(ME.phone)}</span></div><div class="kv"><span>البريد</span><span class="ltr">${esc(ME.email || '')}</span></div></div><button class="btn o" id="pushb">${ic('bell', 18)} تفعيل إشعارات الجهاز</button><div style="height:10px"></div><button class="btn r" id="out">${ic('out', 18)} تسجيل الخروج</button>`;
+  app.innerHTML = `<div class="hd"><a class="ib" href="#/">${ic('back')}</a><h1>حسابي</h1></div><div class="card"><div class="kv"><span>الاسم</span><span>${esc(ME.full_name)}</span></div><div class="kv"><span>الهاتف</span><span>${num(ME.phone)}</span></div></div><button class="btn o" id="pushb">${ic('bell', 18)} تفعيل إشعارات الجهاز</button><div style="height:10px"></div><button class="btn r" id="out">${ic('out', 18)} تسجيل الخروج</button>`;
   $("#pushb").onclick = () => enablePush(); $('#out').onclick = async () => { await SB.auth.signOut(); ME = null; location.hash = '#/'; boot(); };
 }
 
