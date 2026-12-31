@@ -40,8 +40,7 @@ async function boot() {
   const p = await myProfile();
   if (!p) return viewLogin();
   if (p.role !== 'admin') { await SB.auth.signOut(); viewLogin(); return toast('هذا الحساب ليس حساب مشرف', true); }
-  if (document.getElementById('admsearch')) document.getElementById('admsearch').hidden = false;
-  ME = p; await loadCat(); ensureSearch(); route();
+  ME = p; await loadCat(); ensureSearch(); mountAssistant(); watchAdminLive(); route();
   if (window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform()) enablePush(true).catch(() => {});
 }
 
@@ -66,6 +65,7 @@ async function vDash() {
   <a class="st w" href="#/orders/unfulfilled"><small>لسه متسلّمتش</small><b>${num(c((x) => ['awaiting_payment', 'proof_submitted', 'payment_confirmed', 'in_progress'].includes(x.status)))}</b></a>
   <a class="st" href="#/orders"><small>إجمالي المبيعات المؤكدة</small><b style="font-size:16px">${money(rev)}</b></a>
   <a class="st g" href="#/orders"><small>صافي الربح</small><b style="font-size:16px">${money(profitKnown)}</b></a>
+  <a class="st r" href="#/orders/canceled"><small>المبالغ المرتجعة</small><b style="font-size:16px">${money(L.filter((x) => ['canceled', 'rejected', 'refunded'].includes(x.status)).reduce((a, x) => a + Number(x.total), 0))}</b><small style="color:#ff8f8f">فلوس خارجة</small></a>
   ${unknownCount ? `<div class="st" style="grid-column:1/-1"><small>${num(unknownCount)} طلب من غير ربح محدّد — صافي الربح محسوب على الطلبات اللي ليها ربح فقط</small><b style="font-size:13px;color:#8fa6d4">غير معروف</b></div>` : ''}
   <a class="st" href="#/customers"><small>العملاء</small><b>${num(cu || 0)}</b></a></div>
   <div class="sec"><b>أحدث الطلبات</b><a href="#/orders">عرض الكل</a></div>
@@ -75,7 +75,85 @@ async function vDash() {
 }
 const orderRow = (o) => `<a class="row" href="#/order/${o.id}"><div class="t"><b>${num(o.order_no)}</b><em>${esc(o.service_name_ar)} - ${esc(o.package_name_ar)}</em></div><div class="p">${money(o.total)}<br>${badge(o.status)}</div></a>`;
 
+
+function mountAssistant() {
+  if (document.getElementById('asstBtn')) return;
+  const btn = document.createElement('button');
+  btn.id = 'asstBtn'; btn.type = 'button'; btn.setAttribute('aria-label', 'مساعد متجر بلس');
+  btn.innerHTML = '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 4.8L19 9.6l-5.1 1.7L12 16.5l-1.9-5.2L5 9.6l5.1-1.8z"/></svg>';
+  document.body.appendChild(btn);
+  document.body.classList.add('has-asst');
+  const panel = document.createElement('div');
+  panel.id = 'asstPanel'; panel.hidden = true;
+  panel.innerHTML = '<div class="asst-h"><b>مساعد متجر بلس</b><button type="button" id="asstX" aria-label="إغلاق">✕</button></div><div class="asst-msgs" id="asstMsgs"><div class="asst-m bot">أهلاً! اسألني عن الطلبات، العملاء، الخدمات والأسعار، أو خليني أغيّر حاجة.</div></div><div class="asst-in"><input id="asstIn" placeholder="اكتب سؤالك…" autocomplete="off"><button type="button" id="asstSend">إرسال</button></div>';
+  document.body.appendChild(panel);
+  const hist = [];
+  const box = () => document.getElementById('asstMsgs');
+  const add = (who, text) => { const d = document.createElement('div'); d.className = 'asst-m ' + who; d.textContent = text; box().appendChild(d); box().scrollTop = box().scrollHeight; return d; };
+  btn.onclick = () => { panel.hidden = !panel.hidden; if (!panel.hidden) document.getElementById('asstIn').focus(); };
+  document.getElementById('asstX').onclick = () => { panel.hidden = true; };
+  const call = async (body) => {
+    const { data: { session } } = await SB.auth.getSession();
+    const r = await fetch(SUPABASE_URL + '/functions/v1/admin-assistant', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + session.access_token, apikey: SUPABASE_KEY }, body: JSON.stringify(body) });
+    return await r.json();
+  };
+  const send = async () => {
+    const el = document.getElementById('asstIn'); const v = el.value.trim(); if (!v) return;
+    el.value = ''; add('me', v); hist.push({ role: 'user', text: v });
+    const wait = add('bot', '…');
+    try {
+      const j = await call({ messages: hist.slice(-10) });
+      wait.textContent = j.reply || (j.error ? 'حصلت مشكلة، جرب تاني' : '…');
+      if (j.reply) hist.push({ role: 'assistant', text: j.reply });
+      if (j.pending) {
+        const card = document.createElement('div'); card.className = 'asst-card';
+        const t = document.createElement('div'); t.textContent = j.pending.label; card.appendChild(t);
+        const acts = document.createElement('div'); acts.className = 'asst-acts';
+        const ok = document.createElement('button'); ok.type = 'button'; ok.className = 'ok'; ok.textContent = 'تأكيد';
+        const no = document.createElement('button'); no.type = 'button'; no.className = 'no'; no.textContent = 'إلغاء';
+        acts.appendChild(ok); acts.appendChild(no); card.appendChild(acts); box().appendChild(card); box().scrollTop = box().scrollHeight;
+        ok.onclick = async () => {
+          ok.disabled = true; no.disabled = true;
+          const res = await call({ confirm: { name: j.pending.name, args: j.pending.args } });
+          add('bot', res.reply || 'تم'); card.remove();
+        };
+        no.onclick = () => { card.remove(); add('bot', 'تمام، لغيت العملية.'); };
+      }
+    } catch (e) { wait.textContent = 'مش قادر أوصل للسيرفر، جرب تاني'; }
+  };
+  document.getElementById('asstSend').onclick = send;
+  document.getElementById('asstIn').onkeydown = (e) => { if (e.key === 'Enter') send(); };
+}
+
 let OFILT = 'all';
+
+async function mountAssign(orderId, current) {
+  try {
+    const { data: admins } = await SB.from('profiles').select('id,full_name').eq('role', 'admin');
+    if (!admins || !admins.length) return;
+    const card = document.createElement('div');
+    card.className = 'card';
+    const lbl = document.createElement('div');
+    lbl.className = 'lbl';
+    lbl.textContent = 'الموظف المسؤول عن الطلب';
+    const sel = document.createElement('select');
+    sel.className = 'in';
+    const none = document.createElement('option');
+    none.value = ''; none.textContent = 'غير مسند — يظهر لكل المشرفين';
+    sel.appendChild(none);
+    admins.forEach((a) => { const o = document.createElement('option'); o.value = a.id; o.textContent = a.full_name || a.id; if (a.id === current) o.selected = true; sel.appendChild(o); });
+    sel.onchange = async () => {
+      sel.disabled = true;
+      const { error } = await SB.rpc('admin_assign_order', { p_order: orderId, p_admin: sel.value || null });
+      sel.disabled = false;
+      toast(error ? error.message : 'تم تحديث المسؤول', !!error);
+    };
+    card.appendChild(lbl); card.appendChild(sel);
+    const host = document.getElementById('app');
+    if (host) host.appendChild(card);
+  } catch (e) { console.error(e); }
+}
+
 async function vOrders(f) { if (f) OFILT = f;
   nav('orders'); loading();
   const { data } = await SB.from('orders').select('id,order_no,status,total,created_at,service_name_ar,package_name_ar').order('created_at', { ascending: false });
@@ -127,8 +205,10 @@ async function vOrder(id) {
   ${act.join('')}<button class="btn r" id="odel" style="margin-top:8px">حذف الطلب نهائياً</button>`;
   $('#odel').onclick = async () => { if (!confirm('حذف الطلب ' + o.order_no + ' نهائياً مع إشعاراته وإثبات الدفع؟ لا يمكن التراجع.')) return; const { data: rp, error } = await SB.rpc('admin_delete_order', { p_id: id }); if (error) return toast(error.message, true); if (rp) await SB.storage.from('receipts').remove([rp]); toast('تم حذف الطلب'); location.hash = '#/orders'; };
   const run = async (fn, m) => { const { error } = await fn(); if (error) return toast(error.message, true); toast(m); flushPush(); vOrder(id); };
-  const loadMsgs = async () => { const { data } = await SB.rpc('order_msg_list', { p_order: id }); const box = $('#msgs'); if (!box) return; box.innerHTML = (data || []).map((m) => `<div class="msg ${m.sender_role === 'admin' ? 'me' : ''}">${esc(m.body)}<small>${num(dt(m.created_at))}</small></div>`).join('') || '<div class="sub">لا توجد رسائل بعد</div>'; box.scrollTop = box.scrollHeight; };
+  const loadMsgs = async () => { const { data } = await SB.rpc('order_msg_list', { p_order: id }); const box = $('#msgs'); if (!box) return; box.innerHTML = (data || []).map((m) => `<div class="msg ${m.sender_role === 'admin' ? 'me' : ''}"><b class="mwho">${esc(m.sender_name || (m.sender_role === 'admin' ? 'ادمن متجر بلس' : 'العميل'))}</b>${esc(m.body)}<small>${num(dt(m.created_at))}</small></div>`).join('') || '<div class="sub">لا توجد رسائل بعد</div>'; box.scrollTop = box.scrollHeight; };
   loadMsgs();
+  window.__chatReload = loadMsgs;
+  mountAssign(id, o.assigned_admin);
   const sendMsg = async () => { const v = $('#mbody').value.trim(); if (!v) return; $('#msend').disabled = true; const { error } = await SB.rpc('order_msg_send', { p_order: id, p_body: v }); $('#msend').disabled = false; if (error) return toast(/thread_closed/.test(error.message) ? 'انتهت مدة المحادثة' : 'تعذر الإرسال', true); $('#mbody').value = ''; loadMsgs(); };
   if ($('#msend')) $('#msend').onclick = sendMsg;
   $$('.qr').forEach((b) => (b.onclick = () => { $('#mbody').value = b.dataset.q; sendMsg(); }));
@@ -293,10 +373,17 @@ async function vSettings() {
   <label class="lbl">الحالة</label><select class="in" data-k="banner${i}_on"><option value="1" ${String(S['banner' + i + '_on'] ?? (i === 1 ? '1' : '0')) !== '0' ? 'selected' : ''}>مفعّل</option><option value="0" ${String(S['banner' + i + '_on'] ?? (i === 1 ? '1' : '0')) === '0' ? 'selected' : ''}>متوقف</option></select>
   <label class="lbl">النص الرئيسي</label><input class="in" data-k="banner${i}_title" value="${esc(S['banner' + i + '_title'] || (i === 1 ? 'قناة واتساب متجر بلس' : ''))}">
   <label class="lbl">السطر الثاني</label><input class="in" data-k="banner${i}_sub" value="${esc(S['banner' + i + '_sub'] || (i === 1 ? 'العروض وأكواد الخصم أول بأول' : ''))}">
-  <label class="lbl">الرابط</label><input class="in ltr" data-k="banner${i}_url" value="${esc(S['banner' + i + '_url'] || (i === 1 ? 'https://whatsapp.com/channel/0029VbFCRAcGufIto4tiC33L' : ''))}">
-  <label class="lbl">لون البانر</label><input class="in ltr" type="color" data-k="banner${i}_color" value="${esc(S['banner' + i + '_color'] || (i === 1 ? '#25d366' : '#38d9ff'))}" style="height:44px;padding:4px"></div>`).join('')}
+  <label class="lbl">الرابط (اختياري)</label><input class="in ltr" data-k="banner${i}_url" value="${esc(S['banner' + i + '_url'] || (i === 1 ? 'https://whatsapp.com/channel/0029VbFCRAcGufIto4tiC33L' : ''))}">
+  <label class="lbl">رابط صورة (اختياري)</label><input class="in ltr" data-k="banner${i}_img" placeholder="اتركه فارغًا لعدم عرض صورة" value="${esc(S['banner' + i + '_img'] || '')}">
+  <label class="lbl">لون الأيقونة والزر</label><input class="in ltr" type="color" data-k="banner${i}_color" value="${esc(S['banner' + i + '_color'] || (i === 1 ? '#25d366' : '#38d9ff'))}" style="height:44px;padding:4px">
+  <label class="lbl">معاينة</label><div class="banpv" data-pv="${i}" style="margin-bottom:8px"></div></div>`).join('')}
   <button class="btn" id="sv" style="margin-top:14px">حفظ الإعدادات</button></div>
   <a class="btn o" href="#/promos" style="margin-bottom:10px">أكواد الخصم</a><a class="btn o" href="#/update" style="margin-bottom:10px">تنبيه تحديث التطبيق</a><a class="btn o" href="#/audit" style="margin-bottom:10px">سجل العمليات</a><button class="btn r" id="out">تسجيل الخروج</button>`;
+  const paintBans = () => {
+    const V = {}; $$('[data-k]').forEach((el) => { if (el.dataset.k.indexOf('banner') === 0) V[el.dataset.k] = el.value; });
+    $$('[data-pv]').forEach((box) => { box.innerHTML = bannerHTML(+box.dataset.pv, V) || '<div class="sub">البانر لا يظهر (متوقف أو بدون نص)</div>'; });
+  };
+  paintBans(); $$('[data-k^="banner"]').forEach((el) => el.addEventListener('input', paintBans));
   $('#sv').onclick = async () => { for (const i of $$('[data-k]')) { const { error } = await SB.from('settings').upsert({ key: i.dataset.k, value: i.value.trim(), updated_at: new Date().toISOString() }); if (error) return toast(error.message, true); } toast('تم حفظ الإعدادات'); };
   $('#out').onclick = async () => { await SB.auth.signOut(); ME = null; viewLogin(); };
 }
@@ -405,7 +492,7 @@ async function vAudit() {
 // ---------- global search ----------
 const STATIC_PAGES = [['#/orders', 'الطلبات', 'orders'], ['#/services', 'الخدمات والباقات', 'tag'], ['#/customers', 'العملاء', 'users'], ['#/settings', 'الإعدادات والبانرات', 'gear'], ['#/promos', 'أكواد الخصم', 'tag'], ['#/audit', 'سجل العمليات', 'chart'], ['#/notify', 'الإشعارات', 'bell'], ['#/update', 'تنبيه تحديث التطبيق', 'bell'], ['#/cats', 'القوائم والأقسام', 'orders'], ['#/dash', 'الرئيسية', 'chart']];
 function ensureSearch() {
-  if (document.getElementById('admsearch')) { document.getElementById('admsearch').hidden = false; return; }
+  if (document.getElementById('admsearch')) { document.getElementById('asbtn') && (document.getElementById('asbtn').hidden = false); return; }
   const d = document.createElement('div'); d.id = 'admsearch';
   d.innerHTML = `<div class="as-in"><span class="as-ic">${ic('search', 18)}</span><input id="asq" placeholder="ابحث عن طلب، خدمة، عميل، أو إعداد…" autocomplete="off"><button type="button" id="asx" class="as-x" aria-label="إغلاق البحث">✕</button></div><div id="asr" class="as-res" hidden></div>`;
   document.body.appendChild(d);
@@ -413,7 +500,13 @@ function ensureSearch() {
   let t = null;
   q.oninput = () => { clearTimeout(t); const v = q.value.trim(); if (!v) { r.hidden = true; r.innerHTML = ''; return; } t = setTimeout(() => doSearch(v, r), 220); };
   q.onfocus = () => { if (q.value.trim()) r.hidden = false; };
-  d.querySelector('#asx').onclick = () => { q.value = ''; r.hidden = true; r.innerHTML = ''; q.blur(); };
+  d.querySelector('#asx').onclick = () => { q.value = ''; r.hidden = true; r.innerHTML = ''; q.blur(); d.hidden = true; };
+  d.hidden = true;
+  const sb = document.createElement('button');
+  sb.id = 'asbtn'; sb.type = 'button'; sb.setAttribute('aria-label', 'بحث');
+  sb.innerHTML = ic('search', 22);
+  sb.onclick = () => { d.hidden = !d.hidden; if (!d.hidden) q.focus(); else { r.hidden = true; r.innerHTML = ''; } };
+  document.body.appendChild(sb);
 }
 async function doSearch(v, r) {
   const out = [];
@@ -437,6 +530,23 @@ function route() {
   const p = (location.hash.replace(/^#/, '') || '/dash').split('/').filter(Boolean);
   const k = p[0] || 'dash';
   ({ dash: vDash, orders: () => vOrders(p[1]), order: () => vOrder(p[1]), tickets: vTickets, ticket: () => vTicket(p[1]), services: vServices, cats: vCats, svc: () => vSvc(p[1]), customers: vCustomers, notify: vNotify, settings: vSettings, promos: vPromos, update: vUpdate, audit: vAudit }[k] || vDash)();
+}
+
+let ADM_CH = null;
+function watchAdminLive() {
+  if (ADM_CH) return;
+  try {
+    ADM_CH = SB.channel('adm-live')
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'order_messages' }, () => { if (window.__chatReload) window.__chatReload(); })
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'orders' }, () => adminSoft())
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'ticket_messages' }, () => adminSoft())
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'tickets' }, () => adminSoft())
+      .subscribe();
+  } catch (e) { console.error(e); }
+}
+function adminSoft() {
+  const k = (location.hash.replace(/^#/, '') || '/dash').split('/').filter(Boolean)[0];
+  if (['dash', 'orders', 'tickets', 'ticket'].indexOf(k) > -1) route();
 }
 window.addEventListener('hashchange', route);
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
