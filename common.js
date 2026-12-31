@@ -128,9 +128,28 @@ function bannerHTML(i, S) {
   if (!title) return '';
   const sub = pick('sub'), url = pick('url'), img = pick('img'), col = pick('color') || '#38d9ff';
   const wa = !!d.wa;
+  const BG = {
+    wa: 'linear-gradient(120deg,#0f3d24,#0a1830)',
+    blue: 'linear-gradient(120deg,#0a3cff,#00b7ff)',
+    navy: 'linear-gradient(120deg,#16233d,#0a1830)',
+    violet: 'linear-gradient(120deg,#3b1e6e,#0a1830)',
+    teal: 'linear-gradient(120deg,#06363a,#0a1830)',
+    orange: 'linear-gradient(120deg,#5a2400,#0a1830)',
+    rose: 'linear-gradient(120deg,#4a0f2e,#0a1830)',
+    gold: 'linear-gradient(120deg,#3d2c00,#0a1830)',
+    black: '#0a0f1c',
+  };
+  const bgv = pick('bg');
+  let bgcss = BG[bgv] || '';
+  if (/^data:image\//.test(bgv) || /^https?:\/\//.test(bgv)) bgcss = 'url("' + bgv.replace(/"/g, '%22') + '") center/cover no-repeat';
+  let bgstyle = '';
+  if (bgcss) {
+    const scrim = String(pick('scrim')) === '1';
+    bgstyle = ';background:' + (scrim ? 'linear-gradient(90deg,rgba(3,8,20,.74),rgba(3,8,20,.16)),' : '') + bgcss + ';text-shadow:0 1px 3px rgba(0,0,0,.55)';
+  }
   const ico = img ? `<span class="chban-ic img"><img src="${esc(img)}" alt=""></span>` : (wa ? `<span class="chban-ic">${BAN_WA_ICO}</span>` : '');
   const inner = `<b>${esc(title)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}`;
   const tx = url ? `<a class="chban-tx" href="${esc(url)}" target="_blank" rel="noopener">${inner}</a>` : `<span class="chban-tx">${inner}</span>`;
   const go = (wa && url) ? `<a class="chban-go" href="${esc(url)}" target="_blank" rel="noopener">اشترك</a>` : '';
-  return `<div class="chban${wa ? ' wa' : ''}" style="--bc:${esc(col)}">${ico}${tx}${go}<button type="button" class="chban-x" data-chx aria-label="إغلاق"><span aria-hidden="true">✕</span></button></div>`;
+  return `<div class="chban${wa ? ' wa' : ''}" style="--bc:${esc(col)}${esc(bgstyle)}">${ico}${tx}${go}<button type="button" class="chban-x" data-chx aria-label="إغلاق"><span aria-hidden="true">✕</span></button></div>`;
 }

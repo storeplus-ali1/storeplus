@@ -4,6 +4,7 @@ const ADMIN_EMAIL = 'scary01099283934+admin@gmail.com'; // login username "Ali H
 let ME = null, CATS = [], SVCS = [], PKGS = [], NB = { orders: 0, tickets: 0 };
 const TYPES = { new_offer: 'عرض جديد', new_service: 'خدمة جديدة', discount: 'خصم', important: 'تنبيه مهم' };
 const ACTS = { order_created: 'إنشاء الطلب', proof_submitted: 'رفع إثبات الدفع', payment_confirmed: 'تأكيد الدفع', payment_rejected: 'رفض إثبات الدفع', status_in_progress: 'بدء التنفيذ', status_completed: 'إكمال الطلب', status_cancelled: 'إلغاء الطلب', order_deleted: 'حذف طلب', broadcast_deleted: 'حذف إشعار', service_deleted: 'حذف خدمة', notifications_cleared: 'مسح كل الإشعارات', customer_banned: 'حظر عميل', customer_unbanned: 'إلغاء حظر عميل', customer_deleted: 'حذف عميل', customer_password_reset: 'تغيير كلمة مرور عميل', customer_created: 'إنشاء حساب عميل', customer_discount_set: 'تعديل خصم عميل' };
+const B2_PRESETS = [['none', 'بدون خلفية'], ['wa', 'غامق إلى أخضر'], ['blue', 'أزرق نيون'], ['navy', 'كحلي'], ['violet', 'بنفسجي'], ['teal', 'تركواز'], ['orange', 'برتقالي'], ['rose', 'وردي'], ['gold', 'ذهبي'], ['black', 'أسود']];
 async function refreshAdminBadges() {
   if (!ME) return;
   try {
@@ -486,6 +487,10 @@ async function vSettings() {
   <label class="lbl">الرابط (اختياري)</label><input class="in ltr" data-k="banner${i}_url" value="${esc(S['banner' + i + '_url'] || (i === 1 ? 'https://whatsapp.com/channel/0029VbFCRAcGufIto4tiC33L' : ''))}">
   <label class="lbl">رابط صورة (اختياري)</label><input class="in ltr" data-k="banner${i}_img" placeholder="اتركه فارغًا لعدم عرض صورة" value="${esc(S['banner' + i + '_img'] || '')}">
   <label class="lbl">لون الأيقونة والزر</label><input class="in ltr" type="color" data-k="banner${i}_color" value="${esc(S['banner' + i + '_color'] || (i === 1 ? '#25d366' : '#38d9ff'))}" style="height:44px;padding:4px">
+  ${i === 2 ? `<label class="lbl">خلفية البانر (جاهزة)</label><select class="in" id="b2preset">${B2_PRESETS.map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}<option value="custom">صورة مرفوعة</option></select>
+  <label class="lbl">أو ارفع صورة خلفية من جهازك</label><input class="in ltr" type="file" id="b2file" accept="image/*">
+  <input type="hidden" data-k="banner2_bg" value="${esc(S.banner2_bg || 'none')}">
+  <label class="lbl">سكريم خلف النص (لو الخلفية فاتحة)</label><select class="in" data-k="banner2_scrim"><option value="1" ${String(S.banner2_scrim || '1') !== '0' ? 'selected' : ''}>مفعّل</option><option value="0" ${String(S.banner2_scrim || '1') === '0' ? 'selected' : ''}>متوقف</option></select>` : ''}
   <label class="lbl">معاينة</label><div class="banpv" data-pv="${i}" style="margin-bottom:8px"></div></div>`).join('')}
   <button class="btn" id="sv" style="margin-top:14px">حفظ الإعدادات</button></div>
   <div class="card"><b>الأمان — التحقق بخطوتين</b><div class="sub" style="margin-top:6px">${mst.verified.length ? 'مفعّل على هذا الحساب. بعد كلمة المرور هيُطلب رمز 6 أرقام من تطبيق المصادقة.' : 'غير مفعّل. فعّله عشان حد ما يقدرش يدخل اللوحة بكلمة المرور لوحدها.'}</div>${mst.verified.length ? '' : '<button class="btn" id="en2fa" style="margin-top:10px">تفعيل التحقق بخطوتين</button>'}</div>
@@ -495,6 +500,30 @@ async function vSettings() {
     $$('[data-pv]').forEach((box) => { box.innerHTML = bannerHTML(+box.dataset.pv, V) || '<div class="sub">البانر لا يظهر (متوقف أو بدون نص)</div>'; });
   };
   paintBans(); $$('[data-k^="banner"]').forEach((el) => el.addEventListener('input', paintBans));
+  const b2p = $('#b2preset'), b2h = document.querySelector('[data-k="banner2_bg"]'), b2f = $('#b2file');
+  if (b2p && b2h) {
+    const setP = () => { b2p.value = /^(data:|https?:)/.test(b2h.value) ? 'custom' : (b2h.value || 'none'); };
+    setP();
+    b2p.onchange = () => { b2h.value = b2p.value === 'custom' ? (b2h.value || '') : b2p.value; paintBans(); };
+    if (b2f) b2f.onchange = () => {
+      const f = b2f.files && b2f.files[0]; if (!f) return;
+      const rd = new FileReader();
+      rd.onload = () => {
+        const im = new Image();
+        im.onload = () => {
+          const k = Math.min(1, 1400 / Math.max(im.width, im.height));
+          const c = document.createElement('canvas');
+          c.width = Math.max(1, Math.round(im.width * k)); c.height = Math.max(1, Math.round(im.height * k));
+          c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+          let q = 0.78, d = c.toDataURL('image/jpeg', q);
+          while (d.length > 400000 && q > 0.4) { q -= 0.1; d = c.toDataURL('image/jpeg', q); }
+          b2h.value = d; setP(); paintBans(); toast('الصورة جاهزة — اضغط حفظ الإعدادات');
+        };
+        im.src = rd.result;
+      };
+      rd.readAsDataURL(f);
+    };
+  }
   $('#sv').onclick = async () => { for (const i of $$('[data-k]')) { const { error } = await SB.from('settings').upsert({ key: i.dataset.k, value: i.value.trim(), updated_at: new Date().toISOString() }); if (error) return toast(error.message, true); } toast('تم حفظ الإعدادات'); };
   $('#out').onclick = async () => { await SB.auth.signOut(); ME = null; viewLogin(); };
   const en2 = $('#en2fa'); if (en2) en2.onclick = () => { location.hash = '#/2fa'; };
