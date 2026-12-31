@@ -235,8 +235,8 @@ async function viewHome(catId) {
   </section>
   <div id="qres" class="qres" hidden></div>
   <section class="sect2">
-    <div class="sect2-h"><div><h2>تسوّق حسب القسم</h2><p class="muted">اختار القسم اللي يناسبك وهتلاقي كل الخدمات والأسعار جواه</p></div><span class="muted">${num(CATS.filter((c) => SVCS.some((s) => s.category_id === c.id)).length)} أقسام</span></div>
-    <div class="catgrid">${CATS.filter((c) => SVCS.some((s) => s.category_id === c.id)).map(tile).join('') || '<div class="empty">لا توجد أقسام</div>'}</div>
+    <div class="sect2-h"><div><h2>تسوّق حسب القسم</h2><p class="muted">اختار القسم اللي يناسبك وهتلاقي كل الخدمات والأسعار جواه</p></div><span class="muted">${num(CATS.filter((c) => catCount(c.id) > 0).length)} أقسام</span></div>
+    <div class="catgrid">${CATS.filter((c) => catCount(c.id) > 0).map(tile).join('') || '<div class="empty">لا توجد أقسام</div>'}</div>
   </section>
   ${OFFERS.length ? `<section class="sect2"><div class="sect2-h"><div><h2>العروض المميزة</h2><p class="muted">خصومات على خدمات مختارة</p></div><span class="muted">${num(OFFERS.length)} عرض</span></div><div class="offgrid">${OFFERS.map((o) => { const pc = Math.round((1 - Number(o.p.price) / Number(o.p.old_price)) * 100); return `<a class="offer2" href="#/service/${o.s.id}"><span class="offer2-d">خصم ${num(pc)}%</span><b>${esc(o.s.name_ar)}</b><small>${esc(o.p.name_ar)}</small><span class="offer2-pr">${money(o.p.price)}<s>${money(o.p.old_price)}</s></span></a>`; }).join('')}</div></section>` : ''}
   <section class="sect2">
