@@ -1,0 +1,19 @@
+# Retired: the admin panel lives at https://storeplus.pages.dev/admin/
+# This mirror blocks the old admin surface so it can never be used again.
+[[redirects]]
+  from = "/admin"
+  to = "/"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/admin.html"
+  to = "/"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/admin/*"
+  to = "/"
+  status = 301
+  force = true
