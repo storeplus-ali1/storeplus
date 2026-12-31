@@ -396,8 +396,45 @@ async function vNotify() {
   };
 }
 
+async function mfaState() {
+  try {
+    const lv = await SB.auth.mfa.listFactors();
+    const all = (lv.data && lv.data.all) || [];
+    return { verified: all.filter((f) => f.status === 'verified' && f.factor_type === 'totp'), unverified: all.filter((f) => f.status !== 'verified') };
+  } catch (e) { return { verified: [], unverified: [] }; }
+}
+async function v2FA() {
+  nav('settings'); loading();
+  const st = await mfaState();
+  for (const f of st.unverified) { try { await SB.auth.mfa.unenroll({ factorId: f.id }); } catch (e) {} }
+  const en = await SB.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'Store Plus' });
+  if (en.error) {
+    app.innerHTML = `${head('التحقق بخطوتين', '#/settings')}<div class="card"><div class="sub">${esc(en.error.message)}</div><a class="btn o" href="#/settings" style="margin-top:10px">رجوع</a></div>`;
+    return;
+  }
+  const qr = en.data.totp.qr_code;
+  const secret = en.data.totp.secret;
+  app.innerHTML = `${head('التحقق بخطوتين', '#/settings')}
+  <div class="card"><b>١) امسح الكود بتطبيق المصادقة</b>
+  <div style="display:flex;justify-content:center;margin:14px 0"><img src="${qr}" alt="" style="width:200px;height:200px;background:#fff;padding:8px;border-radius:14px"></div>
+  <div class="sub">لو التطبيق مش قادر يمسحه، اكتب المفتاح ده يدويًا:</div>
+  <div class="ltr" style="font-family:monospace;word-break:break-all;background:#0c1d44;padding:10px;border-radius:10px;margin:8px 0;font-size:12px">${esc(secret)}</div>
+  <b>٢) اكتب الرمز المكوّن من 6 أرقام</b>
+  <input class="in ltr" id="c6" inputmode="numeric" maxlength="6" autocomplete="one-time-code" style="margin-top:8px">
+  <button class="btn" id="ok6" style="margin-top:12px">تأكيد وتفعيل</button>
+  <div class="sub" style="margin-top:10px">المفتاح ده يفضل في تطبيق المصادقة بس. متبعتوش في رسالة ولا تحفظه في ملف.</div></div>`;
+  $('#ok6').onclick = async () => {
+    const code = ($('#c6').value || '').trim();
+    if (!code) return toast('اكتب الرمز الأول', true);
+    const r = await SB.auth.mfa.challengeAndVerify({ factorId: en.data.id, code });
+    if (r.error) return toast('الرمز غير صحيح، جرّب الرمز اللي ظاهر في التطبيق دلوقتي', true);
+    toast('تم تفعيل التحقق بخطوتين');
+    vSettings();
+  };
+}
 async function vSettings() {
   nav('settings'); const S = await getSettings();
+  const mst = await mfaState();
   const f = [['wallet_number', 'رقم محفظة فودافون كاش'], ['support_whatsapp', 'رقم واتساب خدمة العملاء (بالصيغة الدولية)'], ['execution_hours', 'مدة التنفيذ بالساعات']];
   const w = [['site_hero_title', 'عنوان الصفحة الرئيسية للموقع'], ['site_hero_text', 'الوصف تحت العنوان'], ['site_steps', 'خطوات الطلب في الموقع (كل خطوة في سطر)']];
   app.innerHTML = `${head('الإعدادات')}<div class="card">${f.map(([k, l]) => `<label class="lbl">${l}</label><input class="in ltr" data-k="${k}" value="${esc(S[k])}">`).join('')}<div class="sec"><b>نصوص موقع المتجر</b></div>${w.map(([k, l]) => `<label class="lbl">${l}</label><textarea class="in" rows="${k === 'site_steps' ? 4 : 2}" data-k="${k}">${esc(S[k] || '')}</textarea>`).join('')}<div class="sub" style="margin-top:6px">لو تركتها فارغة يظهر النص الافتراضي.</div>
@@ -411,6 +448,7 @@ async function vSettings() {
   <label class="lbl">لون الأيقونة والزر</label><input class="in ltr" type="color" data-k="banner${i}_color" value="${esc(S['banner' + i + '_color'] || (i === 1 ? '#25d366' : '#38d9ff'))}" style="height:44px;padding:4px">
   <label class="lbl">معاينة</label><div class="banpv" data-pv="${i}" style="margin-bottom:8px"></div></div>`).join('')}
   <button class="btn" id="sv" style="margin-top:14px">حفظ الإعدادات</button></div>
+  <div class="card"><b>الأمان — التحقق بخطوتين</b><div class="sub" style="margin-top:6px">${mst.verified.length ? 'مفعّل على هذا الحساب. بعد كلمة المرور هيُطلب رمز 6 أرقام من تطبيق المصادقة.' : 'غير مفعّل. فعّله عشان حد ما يقدرش يدخل اللوحة بكلمة المرور لوحدها.'}</div>${mst.verified.length ? '' : '<button class="btn" id="en2fa" style="margin-top:10px">تفعيل التحقق بخطوتين</button>'}</div>
   <a class="btn o" href="#/promos" style="margin-bottom:10px">أكواد الخصم</a><a class="btn o" href="#/update" style="margin-bottom:10px">تنبيه تحديث التطبيق</a><a class="btn o" href="#/audit" style="margin-bottom:10px">سجل العمليات</a><button class="btn r" id="out">تسجيل الخروج</button>`;
   const paintBans = () => {
     const V = {}; $$('[data-k]').forEach((el) => { if (el.dataset.k.indexOf('banner') === 0) V[el.dataset.k] = el.value; });
@@ -419,6 +457,7 @@ async function vSettings() {
   paintBans(); $$('[data-k^="banner"]').forEach((el) => el.addEventListener('input', paintBans));
   $('#sv').onclick = async () => { for (const i of $$('[data-k]')) { const { error } = await SB.from('settings').upsert({ key: i.dataset.k, value: i.value.trim(), updated_at: new Date().toISOString() }); if (error) return toast(error.message, true); } toast('تم حفظ الإعدادات'); };
   $('#out').onclick = async () => { await SB.auth.signOut(); ME = null; viewLogin(); };
+  const en2 = $('#en2fa'); if (en2) en2.onclick = () => { location.hash = '#/2fa'; };
 }
 async function vCats() {
   nav('cats'); loading(); await loadCat();
@@ -562,7 +601,7 @@ function route() {
   if (!ME) return viewLogin();
   const p = (location.hash.replace(/^#/, '') || '/dash').split('/').filter(Boolean);
   const k = p[0] || 'dash';
-  ({ dash: vDash, orders: () => vOrders(p[1]), order: () => vOrder(p[1]), tickets: vTickets, ticket: () => vTicket(p[1]), services: vServices, cats: vCats, svc: () => vSvc(p[1]), customers: vCustomers, notify: vNotify, settings: vSettings, promos: vPromos, update: vUpdate, audit: vAudit }[k] || vDash)();
+  ({ dash: vDash, orders: () => vOrders(p[1]), order: () => vOrder(p[1]), tickets: vTickets, ticket: () => vTicket(p[1]), services: vServices, cats: vCats, svc: () => vSvc(p[1]), customers: vCustomers, notify: vNotify, settings: vSettings, '2fa': v2FA, promos: vPromos, update: vUpdate, audit: vAudit }[k] || vDash)();
 }
 
 let ADM_CH = null;
