@@ -416,13 +416,14 @@ async function v2FA() {
   const secret = en.data.totp.secret;
   app.innerHTML = `${head('التحقق بخطوتين', '#/settings')}
   <div class="card"><b>١) امسح الكود بتطبيق المصادقة</b>
-  <div style="display:flex;justify-content:center;margin:14px 0"><img src="${qr}" alt="" style="width:200px;height:200px;background:#fff;padding:8px;border-radius:14px"></div>
+  <div style="display:flex;justify-content:center;margin:14px 0"><img id="qr2" alt="" style="width:200px;height:200px;background:#fff;padding:8px;border-radius:14px"></div>
   <div class="sub">لو التطبيق مش قادر يمسحه، اكتب المفتاح ده يدويًا:</div>
   <div class="ltr" style="font-family:monospace;word-break:break-all;background:#0c1d44;padding:10px;border-radius:10px;margin:8px 0;font-size:12px">${esc(secret)}</div>
   <b>٢) اكتب الرمز المكوّن من 6 أرقام</b>
   <input class="in ltr" id="c6" inputmode="numeric" maxlength="6" autocomplete="one-time-code" style="margin-top:8px">
   <button class="btn" id="ok6" style="margin-top:12px">تأكيد وتفعيل</button>
   <div class="sub" style="margin-top:10px">المفتاح ده يفضل في تطبيق المصادقة بس. متبعتوش في رسالة ولا تحفظه في ملف.</div></div>`;
+  const q2 = $('#qr2'); if (q2) q2.src = qr;
   $('#ok6').onclick = async () => {
     const code = ($('#c6').value || '').trim();
     if (!code) return toast('اكتب الرمز الأول', true);
