@@ -403,6 +403,21 @@ async function mfaState() {
     return { verified: all.filter((f) => f.status === 'verified' && f.factor_type === 'totp'), unverified: all.filter((f) => f.status !== 'verified') };
   } catch (e) { return { verified: [], unverified: [] }; }
 }
+async function qrDataURL(text) {
+  try {
+    if (!window.qrcode) {
+      await new Promise((res, rej) => {
+        const s = document.createElement('script');
+        s.src = 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js';
+        s.onload = res; s.onerror = rej;
+        document.head.appendChild(s);
+        setTimeout(() => rej(new Error('timeout')), 6000);
+      });
+    }
+    const q = window.qrcode(0, 'M'); q.addData(text); q.make();
+    return q.createDataURL(6, 8);
+  } catch (e) { return null; }
+}
 async function v2FA() {
   nav('settings'); loading();
   const st = await mfaState();
@@ -423,7 +438,11 @@ async function v2FA() {
   <input class="in ltr" id="c6" inputmode="numeric" maxlength="6" autocomplete="one-time-code" style="margin-top:8px">
   <button class="btn" id="ok6" style="margin-top:12px">تأكيد وتفعيل</button>
   <div class="sub" style="margin-top:10px">المفتاح ده يفضل في تطبيق المصادقة بس. متبعتوش في رسالة ولا تحفظه في ملف.</div></div>`;
-  const q2 = $('#qr2'); if (q2) q2.src = qr;
+  const issuer = 'متجر بلس';
+  const label = issuer + ':' + ((ME && ME.email) || 'admin');
+  const ownUri = 'otpauth://totp/' + encodeURIComponent(label) + '?secret=' + encodeURIComponent(secret) + '&issuer=' + encodeURIComponent(issuer) + '&algorithm=SHA1&digits=6&period=30';
+  const ownQr = await qrDataURL(ownUri);
+  const q2 = $('#qr2'); if (q2) q2.src = ownQr || qr;
   $('#ok6').onclick = async () => {
     const code = ($('#c6').value || '').trim();
     if (!code) return toast('اكتب الرمز الأول', true);
