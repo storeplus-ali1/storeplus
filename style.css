@@ -496,3 +496,11 @@ body.ad #asbtn svg,body.ad #asstBtn svg{width:20px;height:20px}
 body.ad #app{padding-bottom:112px}
 body.ad .nav{display:flex!important;z-index:60}
 body.ad .nbadge2{top:-2px}
+
+/* page titles must never sit under the fixed search/assistant buttons */
+body.ad .hd{position:relative;padding-inline-start:172px;min-height:46px;flex-wrap:wrap;gap:8px}
+body.ad .hd>a.ib{position:absolute;inset-inline-start:8px;top:2px;margin:0}
+body.ad .hd h1{font-size:17px;line-height:1.45;white-space:normal;overflow:visible;text-overflow:clip;max-width:100%;word-break:break-word}
+body.ad #app>.top{padding-inline-start:172px;min-height:46px}
+body.ad .sect2-h,body.ad .svcpage-head{padding-inline-start:0}
+@media(max-width:400px){body.ad .hd{padding-inline-start:158px}body.ad #app>.top{padding-inline-start:158px}}
