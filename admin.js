@@ -248,17 +248,21 @@ async function vOrder(id) {
   let rurl = '';
   if (o.receipt_path) { const r = await SB.storage.from('receipts').createSignedUrl(o.receipt_path, 600); rurl = r.data?.signedUrl || ''; }
   const fv = Object.entries(o.field_values || {});
+  const BAL = Math.max(0, Number(o.total) - Number(o.paid_amount || 0));
   const act = [];
   if (o.status === 'proof_submitted') act.push(`<div class="sw"><button class="btn" id="ok">تأكيد الدفع</button><button class="btn r" id="no">رفض الإثبات</button></div>`);
-  if (o.status === 'payment_confirmed') act.push(`<button class="btn" id="st1" data-s="in_progress">بدء التنفيذ</button>`);
-  if (['payment_confirmed', 'in_progress'].includes(o.status)) act.push(`<button class="btn" id="st2" data-s="completed" style="margin-top:8px">تم التنفيذ</button>`);
+  if (BAL > 0) act.push(`<div class="card"><b style="color:#ffb020">متبقي على العميل ${money(BAL)}</b><div class="sub" style="margin-top:6px">لا يمكن بدء التنفيذ أو تسليم الطلب قبل سداد المتبقي وتأكيد الإيصال.</div></div>`);
+  else {
+    if (o.status === 'payment_confirmed') act.push(`<button class="btn" id="st1" data-s="in_progress">بدء التنفيذ</button>`);
+    if (['payment_confirmed', 'in_progress'].includes(o.status)) act.push(`<button class="btn" id="st2" data-s="completed" style="margin-top:8px">تم التنفيذ</button>`);
+  }
   if (!['completed', 'cancelled'].includes(o.status)) act.push(`<button class="btn r" id="st3" data-s="cancelled" style="margin-top:8px">إلغاء الطلب</button>`);
   let DL = null; try { const { data: dv } = await SB.rpc('order_delivery', { p_order: id }); DL = dv && dv[0]; } catch (e) {}
   app.innerHTML = `${head('تفاصيل الطلب', '#/orders')}
   <div class="card"><div class="kv"><span>رقم الطلب</span><span>${num(o.order_no)}</span></div><div class="kv"><span>الحالة</span><span>${badge(o.status)}</span></div>
   <div class="kv"><span>الخدمة</span><span>${esc(o.service_name_ar)}</span></div><div class="kv"><span>الباقة</span><span>${esc(o.package_name_ar)}</span></div>
   ${o.videos > 1 ? `<div class="kv"><span>عدد الفيديوهات</span><span>${num(o.videos)} فيديو</span></div><div class="kv"><span>عدد الدقائق لكل فيديو</span><span>${num(o.qty)} دقيقة</span></div>` : o.qty > 1 ? `<div class="kv"><span>الكمية</span><span>${num(o.qty)} ${esc(o.qty_label || '')}</span></div>` : ''}
-  ${Number(o.discount) > 0 ? `<div class="kv"><span>السعر قبل الكود</span><span>${money(o.price)}</span></div><div class="kv"><span>${o.discount_source === 'account' ? 'خصم الحساب' : 'كود الخصم ' + esc(o.promo_code)}</span><span>- ${money(o.discount)}</span></div>` : ''}<div class="kv"><span>الإجمالي</span><span>${money(o.total)}${o.quote_pending ? ' <span class="badge w">سعر مبدئي</span>' : ''}</span></div><div class="kv"><span>تاريخ الطلب</span><span>${num(dt(o.created_at))}</span></div>
+  ${Number(o.discount) > 0 ? `<div class="kv"><span>السعر قبل الكود</span><span>${money(o.price)}</span></div><div class="kv"><span>${o.discount_source === 'account' ? 'خصم الحساب' : 'كود الخصم ' + esc(o.promo_code)}</span><span>- ${money(o.discount)}</span></div>` : ''}<div class="kv"><span>الإجمالي</span><span>${money(o.total)}${o.quote_pending ? ' <span class="badge w">سعر مبدئي</span>' : ''}</span></div>${Number(o.paid_amount) > 0 ? `<div class="kv"><span>المدفوع</span><span style="color:#37e08f">${money(o.paid_amount)}</span></div><div class="kv"><span>المتبقي</span><span style="color:${BAL > 0 ? '#ffb020' : '#37e08f'}">${money(BAL)}</span></div>` : ''}<div class="kv"><span>تاريخ الطلب</span><span>${num(dt(o.created_at))}</span></div>
   ${o.due_at ? `<div class="kv"><span>موعد التنفيذ المتوقع</span><span>${num(dt(o.due_at))}</span></div>` : ''}</div>
   <div class="card"><b>العميل</b><div class="kv"><span>الاسم</span><span>${esc(u?.full_name)}</span></div><div class="kv"><span>الهاتف</span><span>${num(u?.phone)}</span></div><div class="kv"><span>البريد</span><span class="ltr">${esc(u?.email)}</span></div></div>
   ${fv.length ? `<div class="card"><b>بيانات الطلب</b>${fv.map(([k, v]) => `<div class="kv"><span>${esc(k)}</span><span class="ltr">${esc(v)}</span></div>`).join('')}</div>` : ''}
