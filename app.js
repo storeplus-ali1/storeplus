@@ -87,6 +87,14 @@ function watchOrderLive(id, reload) {
 
 // ---------- auth ----------
 const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent), isStandalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+// ---- country dial codes (libphonenumber-js metadata + Arabic names) ----
+const CC=[["EG","20",8,10,"مصر"],["IS","354",7,9,"آيسلندا"],["AZ","994",9,9,"أذربيجان"],["AM","374",8,8,"أرمينيا"],["AW","297",7,7,"أروبا"],["AU","61",5,12,"أستراليا"],["AC","247",5,6,"أسنسيون"],["AF","93",9,9,"أفغانستان"],["AL","355",6,9,"ألبانيا"],["DE","49",4,15,"ألمانيا"],["AG","1",10,10,"أنتيغوا وبربودا"],["AD","376",6,9,"أندورا"],["AO","244",9,9,"أنغولا"],["AI","1",10,10,"أنغويلا"],["UY","598",6,13,"أورغواي"],["UZ","998",9,9,"أوزبكستان"],["UG","256",9,9,"أوغندا"],["UA","380",9,10,"أوكرانيا"],["IE","353",7,10,"أيرلندا"],["ET","251",9,9,"إثيوبيا"],["ER","291",7,7,"إريتريا"],["ES","34",9,9,"إسبانيا"],["EE","372",7,10,"إستونيا"],["IL","972",7,12,"إسرائيل"],["SZ","268",8,9,"إسواتيني"],["ID","62",7,17,"إندونيسيا"],["IR","98",4,10,"إيران"],["IT","39",6,12,"إيطاليا"],["PS","970",8,10,"الأراضي الفلسطينية"],["AR","54",10,11,"الأرجنتين"],["JO","962",8,9,"الأردن"],["IO","246",7,7,"الإقليم البريطاني في المحيط الهندي"],["EC","593",8,11,"الإكوادور"],["AE","971",5,12,"الإمارات العربية المتحدة"],["BH","973",8,8,"البحرين"],["BR","55",8,11,"البرازيل"],["PT","351",9,9,"البرتغال"],["BA","387",8,9,"البوسنة والهرسك"],["CZ","420",9,12,"التشيك"],["ME","382",8,9,"الجبل الأسود"],["DZ","213",8,9,"الجزائر"],["DK","45",8,8,"الدانمرك"],["CV","238",7,7,"الرأس الأخضر"],["SV","503",7,11,"السلفادور"],["SN","221",9,9,"السنغال"],["SD","249",9,9,"السودان"],["SE","46",6,12,"السويد"],["EH","212",9,9,"الصحراء الغربية"],["SO","252",6,9,"الصومال"],["CN","86",7,12,"الصين"],["IQ","964",8,10,"العراق"],["GA","241",7,8,"الغابون"],["VA","39",6,12,"الفاتيكان"],["PH","63",6,13,"الفلبين"],["CM","237",8,9,"الكاميرون"],["CG","242",9,9,"الكونغو - برازافيل"],["CD","243",7,10,"الكونغو - كينشاسا"],["KW","965",7,8,"الكويت"],["MA","212",9,9,"المغرب"],["MX","52",10,10,"المكسيك"],["SA","966",9,10,"المملكة العربية السعودية"],["GB","44",7,10,"المملكة المتحدة"],["NO","47",5,8,"النرويج"],["AT","43",4,13,"النمسا"],["NE","227",8,8,"النيجر"],["IN","91",8,13,"الهند"],["US","1",10,10,"الولايات المتحدة"],["JP","81",8,17,"اليابان"],["YE","967",7,9,"اليمن"],["GR","30",10,12,"اليونان"],["PG","675",7,8,"بابوا غينيا الجديدة"],["PY","595",6,11,"باراغواي"],["PK","92",8,12,"باكستان"],["PW","680",7,7,"بالاو"],["BB","1",10,10,"بربادوس"],["BM","1",10,10,"برمودا"],["BN","673",7,7,"بروناي"],["BE","32",8,9,"بلجيكا"],["BG","359",6,12,"بلغاريا"],["BZ","501",7,11,"بليز"],["BD","880",6,10,"بنغلاديش"],["PA","507",7,11,"بنما"],["BJ","229",8,10,"بنين"],["BT","975",7,8,"بوتان"],["BW","267",7,10,"بوتسوانا"],["PR","1",10,10,"بورتوريكو"],["BF","226",8,8,"بوركينا فاسو"],["BI","257",8,8,"بوروندي"],["PL","48",6,10,"بولندا"],["BO","591",8,9,"بوليفيا"],["PF","689",6,9,"بولينيزيا الفرنسية"],["PE","51",8,9,"بيرو"],["BY","375",6,11,"بيلاروس"],["TH","66",8,13,"تايلاند"],["TW","886",7,11,"تايوان"],["TM","993",8,8,"تركمانستان"],["TR","90",7,13,"تركيا"],["TA","290",4,4,"تريستان دا كونها"],["TT","1",10,10,"ترينيداد وتوباغو"],["TD","235",8,8,"تشاد"],["CL","56",9,11,"تشيلي"],["TZ","255",9,9,"تنزانيا"],["TG","228",8,8,"توغو"],["TV","688",5,7,"توفالو"],["TK","690",4,7,"توكيلو"],["TN","216",8,8,"تونس"],["TO","676",5,7,"تونغا"],["TL","670",7,8,"تيمور - ليشتي"],["JM","1",10,10,"جامايكا"],["GI","350",8,8,"جبل طارق"],["AX","358",5,12,"جزر آلاند"],["BS","1",10,10,"جزر البهاما"],["KM","269",7,7,"جزر القمر"],["MQ","596",9,9,"جزر المارتينيك"],["MV","960",7,10,"جزر المالديف"],["TC","1",10,10,"جزر توركس وكايكوس"],["SB","677",5,7,"جزر سليمان"],["FO","298",6,6,"جزر فارو"],["FK","500",5,5,"جزر فوكلاند"],["VG","1",10,10,"جزر فيرجن البريطانية"],["VI","1",10,10,"جزر فيرجن التابعة للولايات المتحدة"],["KY","1",10,10,"جزر كايمان"],["CK","682",5,5,"جزر كوك"],["CC","61",6,12,"جزر كوكوس (كيلينغ)"],["MH","692",7,7,"جزر مارشال"],["MP","1",10,10,"جزر ماريانا الشمالية"],["WF","681",6,9,"جزر والس وفوتونا"],["CX","61",6,12,"جزيرة كريسماس"],["IM","44",10,10,"جزيرة مان"],["NF","672",6,6,"جزيرة نورفولك"],["CF","236",8,8,"جمهورية أفريقيا الوسطى"],["DO","1",10,10,"جمهورية الدومينيكان"],["ZA","27",5,10,"جنوب أفريقيا"],["SS","211",9,9,"جنوب السودان"],["GE","995",9,9,"جورجيا"],["DJ","253",8,8,"جيبوتي"],["JE","44",10,10,"جيرسي"],["DM","1",10,10,"دومينيكا"],["RW","250",8,9,"رواندا"],["RU","7",10,14,"روسيا"],["RO","40",6,9,"رومانيا"],["RE","262",9,9,"روينيون"],["ZM","260",9,9,"زامبيا"],["ZW","263",5,10,"زيمبابوي"],["CI","225",10,10,"ساحل العاج"],["WS","685",5,10,"ساموا"],["AS","1",10,10,"ساموا الأمريكية"],["BL","590",9,9,"سان بارتليمي"],["PM","508",6,9,"سان بيير ومكويلون"],["MF","590",9,9,"سان مارتن"],["SM","378",8,10,"سان مارينو"],["VC","1",10,10,"سانت فنسنت وجزر غرينادين"],["KN","1",10,10,"سانت كيتس ونيفيس"],["LC","1",10,10,"سانت لوسيا"],["SX","1",10,10,"سانت مارتن"],["SH","290",4,5,"سانت هيلينا"],["ST","239",7,7,"ساو تومي وبرينسيبي"],["LK","94",9,9,"سريلانكا"],["SJ","47",5,8,"سفالبارد وجان ماين"],["SK","421",6,9,"سلوفاكيا"],["SI","386",5,8,"سلوفينيا"],["SG","65",8,11,"سنغافورة"],["SY","963",8,9,"سوريا"],["SR","597",6,7,"سورينام"],["CH","41",9,12,"سويسرا"],["SL","232",8,8,"سيراليون"],["SC","248",7,7,"سيشل"],["RS","381",6,12,"صربيا"],["TJ","992",9,9,"طاجيكستان"],["OM","968",7,9,"عُمان"],["GM","220",7,7,"غامبيا"],["GH","233",8,9,"غانا"],["GD","1",10,10,"غرينادا"],["GL","299",6,6,"غرينلاند"],["GT","502",8,11,"غواتيمالا"],["GP","590",9,9,"غوادلوب"],["GU","1",10,10,"غوام"],["GF","594",9,9,"غويانا الفرنسية"],["GY","592",7,7,"غيانا"],["GG","44",7,10,"غيرنزي"],["GN","224",8,9,"غينيا"],["GQ","240",9,9,"غينيا الاستوائية"],["GW","245",7,9,"غينيا بيساو"],["VU","678",5,7,"فانواتو"],["FR","33",9,9,"فرنسا"],["VE","58",10,10,"فنزويلا"],["FI","358",5,12,"فنلندا"],["VN","84",7,10,"فيتنام"],["FJ","679",7,11,"فيجي"],["CY","357",8,8,"قبرص"],["QA","974",7,11,"قطر"],["KG","996",9,10,"قيرغيزستان"],["KZ","7",10,14,"كازاخستان"],["NC","687",6,6,"كاليدونيا الجديدة"],["HR","385",6,9,"كرواتيا"],["KH","855",8,10,"كمبوديا"],["CA","1",7,10,"كندا"],["CU","53",6,10,"كوبا"],["CW","599",7,8,"كوراساو"],["KR","82",5,14,"كوريا الجنوبية"],["KP","850",8,10,"كوريا الشمالية"],["CR","506",8,10,"كوستاريكا"],["XK","383",8,12,"كوسوفو"],["CO","57",8,11,"كولومبيا"],["KI","686",5,8,"كيريباتي"],["KE","254",7,10,"كينيا"],["LV","371",8,8,"لاتفيا"],["LA","856",8,10,"لاوس"],["LB","961",7,8,"لبنان"],["LU","352",4,11,"لوكسمبورغ"],["LY","218",9,9,"ليبيا"],["LR","231",7,9,"ليبيريا"],["LT","370",8,8,"ليتوانيا"],["LI","423",7,9,"ليختنشتاين"],["LS","266",8,8,"ليسوتو"],["MT","356",8,8,"مالطا"],["ML","223",8,8,"مالي"],["MY","60",8,10,"ماليزيا"],["YT","262",9,9,"مايوت"],["MG","261",9,9,"مدغشقر"],["MK","389",8,8,"مقدونيا الشمالية"],["MW","265",7,9,"ملاوي"],["MO","853",7,8,"منطقة ماكاو الإدارية الخاصة"],["MN","976",8,10,"منغوليا"],["MR","222",8,8,"موريتانيا"],["MU","230",7,10,"موريشيوس"],["MZ","258",8,9,"موزمبيق"],["MD","373",8,8,"مولدوفا"],["MC","377",8,9,"موناكو"],["MS","1",10,10,"مونتسرات"],["MM","95",6,10,"ميانمار (بورما)"],["FM","691",7,7,"ميكرونيزيا"],["NA","264",8,9,"ناميبيا"],["NR","674",7,7,"ناورو"],["NP","977",8,11,"نيبال"],["NG","234",8,14,"نيجيريا"],["NI","505",8,8,"نيكاراغوا"],["NZ","64",5,10,"نيوزيلندا"],["NU","683",4,7,"نيوي"],["HT","509",8,8,"هايتي"],["HN","504",8,11,"هندوراس"],["HU","36",8,9,"هنغاريا"],["NL","31",5,11,"هولندا"],["BQ","599",7,7,"هولندا الكاريبية"],["HK","852",5,11,"هونغ كونغ الصينية (منطقة إدارية خاصة)"]];
+const CC_BY = {}; CC.forEach(c => { CC_BY[c[0]] = c; });
+let ccIso = (function(){ try { return localStorage.getItem('sp_cc') || 'EG'; } catch(e) { return 'EG'; } })();
+if (!CC_BY[ccIso]) ccIso = 'EG';
+function ccFlag(iso) { try { return iso.replace(/./g, ch => String.fromCodePoint(127397 + ch.charCodeAt(0))); } catch(e) { return ''; } }
+function ccOf(iso) { return CC_BY[iso] || CC_BY['EG']; }
+function ccPh(iso) { const c = ccOf(iso); return 'X'.repeat(c[2]); }
 function checkSignupName(v) {
   const nm = String(v || '').trim();
   if (!nm) return 'اكتب اسمك الثلاثي';
@@ -95,23 +103,60 @@ function checkSignupName(v) {
   if (nm.split(/\s+/).filter(Boolean).length < 3) return 'اكتب الاسم ثلاثي: ثلاث كلمات على الأقل';
   return '';
 }
-function normPhone(v) {
-  return String(v || '').replace(/[\s\-().]/g, '').replace(/^00/, '+');
+function parsePhone(raw) {
+  const s0 = String(raw || '').trim();
+  if (!s0) return { err: 'اكتب رقم هاتفك' };
+  if (/[A-Za-z\u0621-\u064A]/.test(s0)) return { err: 'رقم الهاتف لازم يكون أرقام فقط، من غير حروف' };
+  let digits = s0.replace(/[^0-9]/g, '');
+  if (!digits) return { err: 'رقم الهاتف لازم يكون أرقام فقط، من غير حروف' };
+  const intlIn = /^(\+|00)/.test(s0);
+  let iso = ccIso;
+  if (intlIn) {
+    digits = digits.replace(/^00/, '');
+    let best = null;
+    CC.forEach(c => { if (digits.indexOf(c[1]) === 0 && (!best || c[1].length > best[1].length)) best = c; });
+    if (!best) return { err: 'كود الدولة مش معروف، راجع الرقم' };
+    iso = best[0]; digits = digits.slice(best[1].length);
+  } else {
+    const c0 = ccOf(iso);
+    if (digits.length > c0[3] && digits.charAt(0) === '0') digits = digits.replace(/^0+/, '');
+    else if (digits.length > c0[3] && digits.indexOf(c0[1]) === 0) digits = digits.slice(c0[1].length);
+  }
+  const c = ccOf(iso);
+  if (!digits) return { err: 'اكتب رقم الموبايل' };
+  if (digits.length < c[2] || digits.length > c[3]) return { err: 'رقم الهاتف لازم يكون ' + (c[2] === c[3] ? c[2] : c[2] + ' إلى ' + c[3]) + ' رقم في ' + c[4] + '، راجع الرقم' };
+  return { iso: iso, dial: c[1], nat: digits, intl: '+' + c[1] + digits };
 }
-function checkSignupPhone(v) {
-  const p = normPhone(v);
-  if (!p) return 'اكتب رقم هاتفك';
-  if (!/^\+?[0-9]+$/.test(p)) return 'رقم الهاتف لازم يكون أرقام فقط، من غير حروف';
-  const digits = p.replace(/^\+/, '');
-  if (digits.length < 8) return 'رقم الهاتف قصير جدًا، راجع الرقم';
-  if (digits.length > 15) return 'رقم الهاتف طويل جدًا، راجع الرقم';
-  return '';
-}
+function normPhone(v) { const r = parsePhone(v); return r.err ? String(v || '').trim() : r.intl; }
+function checkSignupPhone(v) { return parsePhone(v).err || ''; }
 function checkSignupPw(v) {
   const pw = String(v || '');
   if (pw.length < 8) return 'كلمة المرور لازم تكون 8 أحرف على الأقل';
   if (!/[A-Za-z]/.test(pw) || !/[0-9]/.test(pw)) return 'كلمة المرور لازم تحتوي حروف وأرقام مع بعض';
   return '';
+}
+function ccMount() {
+  const b = $('#ccbtn'), sh = $('#ccsheet'), q = $('#ccq'), list = $('#cclist'), inp = $('#phIn');
+  if (!b || !sh) return;
+  const hintText = 'اختار الدولة واكتب رقم الموبايل من غير كود الدولة.';
+  const paint = (term) => {
+    const t = String(term || '').trim().toLowerCase();
+    const rows = CC.filter(c => !t || c[4].indexOf(t) > -1 || ('+' + c[1]).indexOf(t) === 0 || c[0].toLowerCase() === t);
+    list.innerHTML = rows.slice(0, 60).map(c => `<button type="button" class="ccopt${c[0] === ccIso ? ' on' : ''}" data-iso="${c[0]}"><span class="ccflag">${ccFlag(c[0])}</span><span class="ccnm">${c[4]}</span><span class="ccdl">+${c[1]}</span></button>`).join('') || '<div class="ccnone">مفيش دولة بالاسم دا</div>';
+  };
+  const close = () => { sh.hidden = true; document.body.classList.remove('ccopen'); };
+  b.onclick = () => { paint(''); q.value = ''; sh.hidden = false; document.body.classList.add('ccopen'); setTimeout(() => { try { q.focus(); } catch(e) {} }, 60); };
+  $('#ccclose').onclick = close;
+  sh.onclick = (e) => { if (e.target === sh) close(); };
+  q.oninput = () => paint(q.value);
+  list.onclick = (e) => {
+    const t = e.target.closest ? e.target.closest('.ccopt') : null; if (!t) return;
+    ccIso = t.getAttribute('data-iso'); try { localStorage.setItem('sp_cc', ccIso); } catch(e) {}
+    const c = ccOf(ccIso);
+    $('#ccflag').textContent = ccFlag(ccIso); $('#ccdial').textContent = '+' + c[1]; inp.placeholder = ccPh(ccIso);
+    const hp = $('#hintPhone'); if (hp) { hp.className = 'hint'; hp.textContent = hintText; }
+    close(); inp.focus();
+  };
 }
 function viewAuth(mode = (location.hash === '#/signup' ? 'signup' : 'login')) {
   supportFab(true);
@@ -121,14 +166,16 @@ function viewAuth(mode = (location.hash === '#/signup' ? 'signup' : 'login')) {
   <div class="chips"><span>${ic('bell', 16)} إشعارات فورية</span><span>${ic('check', 16)} تأكيد الدفع</span><span>${ic('clock', 16)} تنفيذ خلال 24 ساعة</span></div></div>
   <div class="tabs" style="margin-top:18px"><button class="${mode === 'login' ? 'on' : ''}" id="t1">تسجيل الدخول</button><button class="${mode === 'signup' ? 'on' : ''}" id="t2">حساب جديد</button></div>
   <form id="f">
-  ${mode === 'signup' ? `<label class="lbl">رقم الهاتف</label><input class="in ltr" name="phone" required type="tel" placeholder="01XXXXXXXXX أو +20XXXXXXXXXX" autocomplete="tel"><div class="hint" id="hintPhone">اكتب رقم هاتف صحيح: مصري 01XXXXXXXXX أو دولي بمقدمة +.</div>
+  ${mode === 'signup' ? `<label class="lbl">رقم الهاتف</label><div class="ccrow"><button type="button" class="ccbtn" id="ccbtn"><span class="ccflag" id="ccflag">${ccFlag(ccIso)}</span><span class="ccdial" id="ccdial">+${ccOf(ccIso)[1]}</span><span class="cccar">▾</span></button><input class="in ltr" id="phIn" name="phone" required type="tel" inputmode="tel" placeholder="${ccPh(ccIso)}" autocomplete="tel"></div><div class="hint" id="hintPhone">اختار الدولة واكتب رقم الموبايل من غير كود الدولة.</div>
   <label class="lbl">الاسم الثلاثي</label><input class="in" name="name" required autocomplete="name" placeholder="مثال: محمد أحمد علي"><div class="hint" id="hintName">اكتب اسمك ثلاثي بالعربي: ثلاث كلمات على الأقل، من غير أرقام أو حروف إنجليزية.</div>` : ''}
   ${mode === 'login' ? '<label class="lbl">رقم الهاتف</label><input class="in ltr" name="email" required inputmode="numeric" autocomplete="username" placeholder="01XXXXXXXXX">' : ''}
   <label class="lbl">كلمة المرور</label><input class="in ltr" type="password" name="pw" required minlength="8" autocomplete="${mode === 'login' ? 'current-password' : 'new-password'}">${mode === 'signup' ? '<div class="hint" id="hintPw">كلمة المرور 8 أحرف على الأقل، وتحتوي حروف وأرقام مع بعض.</div>' : ''}
   <div style="height:16px"></div><button class="btn" type="submit">${mode === 'login' ? 'دخول' : 'إنشاء الحساب'}</button>
   ${mode === 'login' ? '<div style="height:12px"></div><button class="btn o s" type="button" id="forgot">نسيت كلمة المرور؟</button>' : ''}
-  </form></div>`;
+  </form>
+  <div class="ccsheet" id="ccsheet" hidden><div class="ccpanel"><div class="cchead"><b>اختار الدولة</b><button type="button" class="ccx" id="ccclose">✕</button></div><input class="in" id="ccq" placeholder="ابحث بالاسم أو بكود الدولة"><div class="cclist" id="cclist"></div></div></div></div>`;
   $('#t1').onclick = () => viewAuth('login'); $('#t2').onclick = () => viewAuth('signup');
+  ccMount();
   const f = $('#f');
   f.onsubmit = async (e) => {
     e.preventDefault(); try { if (!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform()) && 'Notification' in window && Notification.permission === 'default' && !(isIOS && !isStandalone)) await Notification.requestPermission(); } catch (e2) {} const d = Object.fromEntries(new FormData(f)); const b = f.querySelector('button[type=submit]'); b.disabled = true;
@@ -136,7 +183,7 @@ function viewAuth(mode = (location.hash === '#/signup' ? 'signup' : 'login')) {
       const id = d.email.trim(); let error = null;
       {
         try {
-          const r = await fetch(SUPABASE_URL + '/functions/v1/phone-login', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY }, body: JSON.stringify({ phone: id, password: d.pw }) });
+          const r = await fetch(SUPABASE_URL + '/functions/v1/phone-login', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY }, body: JSON.stringify({ phone: id, phone_intl: (parsePhone(id).intl || ''), password: d.pw }) });
           const j = await r.json();
           if (r.status === 429) { const s = Number(j.retry_after || 120); toast('محاولات دخول كتير، جرّب تاني بعد ' + (s >= 60 ? Math.ceil(s / 60) + ' دقيقة' : s + ' ثانية'), true); b.disabled = false; return; }
           if (!r.ok || !j.access_token) error = true; else ({ error } = await SB.auth.setSession({ access_token: j.access_token, refresh_token: j.refresh_token }));
@@ -144,11 +191,13 @@ function viewAuth(mode = (location.hash === '#/signup' ? 'signup' : 'login')) {
       }
       if (error) { toast('رقم الهاتف أو كلمة المرور غير صحيحة', true); b.disabled = false; return; }
     } else {
-      const phErr = checkSignupPhone(d.phone);
-      if (phErr) { const hp = $('#hintPhone'); if (hp) { hp.textContent = phErr; hp.className = 'hint bad'; } toast(phErr, true); b.disabled = false; return; }
+      const ph = parsePhone(d.phone);
       const nErr = checkSignupName(d.name), pErr = checkSignupPw(d.pw);
-      if (nErr || pErr) { const el = $('#hintName'); const ep = $('#hintPw'); if (nErr && el) { el.textContent = nErr; el.className = 'hint bad'; } if (pErr && ep) { ep.textContent = pErr; ep.className = 'hint bad'; } toast(nErr || pErr, true); b.disabled = false; return; }
-      const { data, error } = await SB.auth.signUp({ email: 'scary01099283934+p' + normPhone(d.phone).replace(/\D/g, '') + '@gmail.com', password: d.pw, options: { data: { full_name: d.name.trim(), phone: normPhone(d.phone) } } });
+      const setHint = (id, msg) => { const el = $(id); if (el) { el.className = msg ? 'hint bad' : 'hint'; if (msg) el.textContent = msg; } };
+      setHint('#hintName', nErr); setHint('#hintPw', pErr); setHint('#hintPhone', ph.err);
+      const firstErr = ph.err || nErr || pErr;
+      if (firstErr) { toast(firstErr, true); b.disabled = false; return; }
+      const { data, error } = await SB.auth.signUp({ email: 'scary01099283934+p' + ph.intl.replace(/\D/g, '') + '@gmail.com', password: d.pw, options: { data: { full_name: d.name.trim(), phone: ph.intl, phone_country: ph.iso, phone_local: ph.nat } } });
       if (error) { if (/already|registered|Database error/i.test(error.message)) { viewAuth('login'); const ef = $('#f') && $('#f').querySelector('[name=email]'); if (ef) ef.value = (d.phone || '').trim(); toast('رقم الهاتف مسجل من قبل، اكتب كلمة المرور وسجّل الدخول'); return; } toast('تعذر إنشاء الحساب: ' + error.message, true); b.disabled = false; return; }
       if (!data.session) { app.innerHTML = '<div class="auth"><h1>تحقق من بريدك</h1><div class="sub">أرسلنا رابط تأكيد إلى بريدك الإلكتروني. افتحه ثم سجّل الدخول.</div></div>'; return; }
     }
@@ -329,7 +378,7 @@ let SEL = null;
 function viewService(id) {
   navBar('home'); const s = SERVICES.find((x) => x.id == id); if (!s) return (location.hash = '#/');
   setMeta(s.name_ar + ' | متجر بلس', String(s.description_ar || s.name_ar).slice(0, 158));
-  const pk = PKGS.filter((p) => p.service_id === s.id); if (!SEL || SEL.sid !== s.id) SEL = { sid: s.id, pid: pk[0]?.id };
+  const pk = PKGS.filter((p) => p.service_id === s.id); if (!SEL || SEL.sid !== s.id) SEL = { sid: s.id, pid: pk[0]?.id, qty: 1, vid: 1 };
   const c = CATS.find((x) => x.id === s.category_id) || {};
   const cur = pk.find((p) => p.id === SEL.pid) || pk[0] || null;
   app.innerHTML = `<div class="page">
@@ -348,7 +397,15 @@ function viewService(id) {
       <div class="card2"><div class="card2-t">تفاصيل الخدمة</div><p class="muted">${esc(s.description_ar || '')}</p></div>
 
       <div class="card2"><div class="card2-t">اختيار الباقة</div>
-        <div id="pks">${pk.map((p) => `<div class="pk ${SEL.pid === p.id ? 'sel' : ''}" data-id="${p.id}"><span>${esc(p.name_ar)}</span><span class="pk-p">${p.old_price ? `<s>${money(p.old_price)}</s>` : ''}${money(p.price)}</span></div>`).join('') || '<div class="empty">لا توجد باقات متاحة حاليًا</div>'}</div>
+        <div id="pks">${pk.map((p) => `<div class="pk ${SEL.pid === p.id ? 'sel' : ''}" data-id="${p.id}"><span>${esc(p.name_ar)}</span><span class="pk-p">${p.old_price ? `<s>${money(p.old_price)}</s>` : ''}${money(p.price)}${p.pricing === 'per_minute' ? '<i class="pk-u">/ دقيقة</i>' : ''}</span></div>`).join('') || '<div class="empty">لا توجد باقات متاحة حاليًا</div>'}</div>
+      </div>
+
+      <div class="card2" id="vidbox" hidden><div class="card2-t">عدد الفيديوهات</div>
+        <div class="stepper"><button type="button" id="vmin" aria-label="تقليل عدد الفيديوهات">−</button><b id="vval">1</b><button type="button" id="vmax" aria-label="زيادة عدد الفيديوهات">+</button></div>
+      </div>
+      <div class="card2" id="minbox"><div class="card2-t" id="mtitle">الكمية</div>
+        <div class="stepper"><button type="button" id="mmin" aria-label="تقليل الكمية">−</button><b id="mval">1</b><button type="button" id="mmax" aria-label="زيادة الكمية">+</button></div>
+        <div class="sub" id="mhint"></div>
       </div>
 
       <div class="card2 summary"><div class="card2-t">ملخص الطلب</div>
@@ -372,34 +429,53 @@ function viewService(id) {
   ${trustStrip()}
   <footer class="ftr2"><img src="logo.png" alt="متجر بلس"><div class="ftr2-l"><a href="${WA_CHANNEL}" target="_blank" rel="noopener">قناة واتساب</a><a href="privacy.html">سياسة الخصوصية</a></div><small>© متجر بلس</small></footer>
   </div>`;
+  const selPk = () => pk.find((x) => x.id === SEL.pid) || pk[0] || null;
+  const qtyOf = () => Math.max(1, Math.min(99, SEL.qty || 1));
+  const vidOf = () => Math.max(1, Math.min(99, SEL.vid || 1));
+  const isVideo = (p) => !!(p && p.pricing === 'per_minute');
   const syncSum = () => {
-    const p = pk.find((x) => x.id === SEL.pid);
-    const a = $('#sm-pk'), b2 = $('#sm-pr');
+    const p = selPk(), q = qtyOf(), v = isVideo(p) ? vidOf() : 1;
+    const a = $('#sm-pk'), b2 = $('#sm-pr'), mv = $('#mval'), mh = $('#mhint'), mt = $('#mtitle'), vb = $('#vidbox'), vv = $('#vval');
     if (a) a.textContent = p ? p.name_ar : '—';
-    if (b2) b2.innerHTML = p ? money(p.price) : '—';
+    if (b2) b2.innerHTML = p ? money(Number(p.price) * q * v) : '—';
+    if (mv) mv.textContent = String(q);
+    if (vv) vv.textContent = String(v);
+    if (vb) vb.hidden = !isVideo(p);
+    if (mt) mt.textContent = isVideo(p) ? 'عدد الدقائق' : 'الكمية';
+    if (mh) mh.textContent = !p ? '' : isVideo(p) ? `${money(p.price)} × ${q} دقيقة × ${v} فيديو = ${money(Number(p.price) * q * v)}` : `${money(p.price)} × ${q} = ${money(Number(p.price) * q)}`;
   };
+  syncSum();
   $$('#pks .pk').forEach((e) => (e.onclick = () => { SEL.pid = +e.dataset.id; $$('#pks .pk').forEach((x) => x.classList.toggle('sel', x === e)); syncSum(); }));
-  const go = $('#go'); if (go) go.onclick = () => { const h = `#/order/${s.id}/${SEL.pid}`; if (!ME) return goAuth(h, 'login'); location.hash = h; };
+  const mmin = $('#mmin'), mmax = $('#mmax'), vmin = $('#vmin'), vmax = $('#vmax');
+  if (mmin) mmin.onclick = () => { SEL.qty = Math.max(1, qtyOf() - 1); syncSum(); };
+  if (mmax) mmax.onclick = () => { SEL.qty = Math.min(99, qtyOf() + 1); syncSum(); };
+  if (vmin) vmin.onclick = () => { SEL.vid = Math.max(1, vidOf() - 1); syncSum(); };
+  if (vmax) vmax.onclick = () => { SEL.vid = Math.min(99, vidOf() + 1); syncSum(); };
+  const go = $('#go'); if (go) go.onclick = () => { const p0 = selPk(); const vv = isVideo(p0) ? vidOf() : 1; const h = `#/order/${s.id}/${SEL.pid}/${qtyOf()}/${vv}`; if (!ME) return goAuth(h, 'login'); location.hash = h; };
   const hq = $('#hq'); if (hq) hq.oninput = (ev) => { const t = ev.target.value.trim().toLowerCase(); if (t.length < 2) return; const m = SERVICES.find((x) => ((x.name_ar || '') + ' ' + (x.name_en || '')).toLowerCase().includes(t)); if (m) location.hash = '#/service/' + m.id; };
 }
-function viewOrderForm(sid, pid) {
+function viewOrderForm(sid, pid, qty, vids) {
   navBar('home'); const s = SERVICES.find((x) => x.id == sid), p = PKGS.find((x) => x.id == pid); if (!s || !p) return (location.hash = '#/');
+  const QTY = Math.max(1, Math.min(99, parseInt(qty || '1', 10) || 1));
+  const VID = p.pricing === 'per_minute' ? Math.max(1, Math.min(99, parseInt(vids || '1', 10) || 1)) : 1;
+  const UNIT = Number(p.price), BASE = UNIT * QTY * VID;
+  const UWORD = p.pricing === 'per_minute' ? 'دقيقة' : 'قطعة';
   const fields = s.fields || [];
   app.innerHTML = `<div class="hd"><a class="ib" href="javascript:goBack()">${ic('back')}</a><h1>مراجعة الطلب</h1></div>
-  <form id="f"><div class="card"><div class="kv"><span>الاسم الثلاثي</span><span>${esc(ME.full_name)}</span></div><div class="kv"><span>رقم الهاتف</span><span>${num(ME.phone)}</span></div><div class="kv"><span>الخدمة</span><span>${esc(s.name_ar)}</span></div><div class="kv"><span>الباقة</span><span>${esc(p.name_ar)}</span></div></div>
+  <form id="f"><div class="card"><div class="kv"><span>الاسم الثلاثي</span><span>${esc(ME.full_name)}</span></div><div class="kv"><span>رقم الهاتف</span><span>${num(ME.phone)}</span></div><div class="kv"><span>الخدمة</span><span>${esc(s.name_ar)}</span></div><div class="kv"><span>الباقة</span><span>${esc(p.name_ar)}</span></div><div class="kv"><span>${p.pricing === 'per_minute' ? 'عدد الفيديوهات' : 'الكمية'}</span><span>${p.pricing === 'per_minute' ? `${VID} فيديو` : `${QTY} ${UWORD}`}</span></div>${p.pricing === 'per_minute' ? `<div class="kv"><span>عدد الدقائق لكل فيديو</span><span>${QTY} دقيقة</span></div>` : ''}</div>
   <div class="card"><b style="font-size:14px">البيانات المطلوبة للتفعيل</b>${fields.map((f) => `<label class="lbl">${esc(f.label_ar)}</label><input class="in ${f.type === 'text' ? '' : 'ltr'}" name="${esc(f.key)}" type="${f.type === 'email' ? 'email' : f.type === 'tel' ? 'tel' : 'text'}" ${f.required ? 'required' : ''}>`).join('') || '<div class="sub">لا توجد بيانات مطلوبة</div>'}</div>
   <div class="card"><b style="font-size:14px">كود الخصم</b><div class="sw" style="margin-top:8px"><input class="in ltr" id="promo" placeholder="PROMO" autocapitalize="characters" autocomplete="off" style="text-transform:uppercase"><button type="button" class="btn s o" id="pa">تطبيق</button></div><div id="pm" class="sub" style="margin-top:6px"></div></div>
   <div class="card" id="pc"></div>
   <div class="sub" style="margin-bottom:10px">سيظهر رقم الطلب بعد الإنشاء.</div><button class="btn" id="b">إنشاء الطلب والانتقال للدفع</button></form>`;
   let PR = null, TYPED = '';
   const PERR = { invalid: 'كود الخصم غير صحيح', expired: 'كود الخصم منتهي', exhausted: 'تم استنفاد هذا الكود', user_limit: 'استخدمت هذا الكود من قبل', min_total: 'الباقة أقل من الحد الأدنى للكود', package_unavailable: 'الباقة غير متاحة', service_not_eligible: 'هذا الكود لا ينطبق على هذه الخدمة' };
-  const drawPrice = () => { const d = PR ? Number(PR.discount) : 0, old = Number(p.old_price || 0); $('#pc').innerHTML = `${p.old_price ? `<div class="kv"><span>السعر الأصلي</span><span>${money(p.old_price)}</span></div><div class="kv"><span>قيمة الخصم</span><span>- ${money(p.old_price - p.price)}</span></div>` : ''}${PR && d > 0 ? `<div class="kv"><span>${PR.source === 'account' ? 'خصم حسابك' : 'كود الخصم ' + esc(PR.code)}</span><span style="color:#37e08f">- ${money(d)}</span></div>` : ''}<div class="kv"><span>السعر النهائي</span><span style="color:#38d9ff;font-size:16px;font-weight:700">${money(Number(p.price) - d)}</span></div><div class="kv"><span>مدة التنفيذ</span><span>${num(SETTINGS.execution_hours || 24)} ساعة بعد تأكيد الدفع</span></div><div class="kv"><span>طريقة الدفع</span><span>Vodafone Cash</span></div>`; };
-  const base = async () => { const { data } = await SB.rpc('validate_promo', { p_code: '', p_package: p.id }); PR = data && data.ok && Number(data.discount) > 0 ? data : null; drawPrice(); };
+  const drawPrice = () => { const d = PR ? Number(PR.discount) : 0, old = Number(p.old_price || 0) * QTY * VID; $('#pc').innerHTML = `${p.old_price ? `<div class="kv"><span>السعر الأصلي</span><span>${money(old)}</span></div><div class="kv"><span>قيمة الخصم</span><span>- ${money(old - BASE)}</span></div>` : ''}${QTY > 1 || VID > 1 ? `<div class="kv"><span>${p.pricing === 'per_minute' ? `${money(UNIT)} × ${QTY} دقيقة × ${VID} فيديو` : `${money(UNIT)} × ${QTY} ${UWORD}`}</span><span>${money(BASE)}</span></div>` : ''}${PR && d > 0 ? `<div class="kv"><span>${PR.source === 'account' ? 'خصم حسابك' : 'كود الخصم ' + esc(PR.code)}</span><span style="color:#37e08f">- ${money(d)}</span></div>` : ''}<div class="kv"><span>السعر النهائي</span><span style="color:#38d9ff;font-size:16px;font-weight:700">${money(BASE - d)}</span></div><div class="kv"><span>مدة التنفيذ</span><span>${num(SETTINGS.execution_hours || 24)} ساعة بعد تأكيد الدفع</span></div><div class="kv"><span>طريقة الدفع</span><span>Vodafone Cash</span></div>`; };
+  const base = async () => { const { data } = await SB.rpc('validate_promo_v', { p_code: '', p_package: p.id, p_qty: QTY, p_videos: VID }); PR = data && data.ok && Number(data.discount) > 0 ? data : null; drawPrice(); };
   drawPrice(); base();
   $('#promo').oninput = () => { $('#pm').textContent = ''; base(); };
   $('#pa').onclick = async () => {
     const c = $('#promo').value.trim(); if (!c) { $('#pm').textContent = ''; return base(); }
-    $('#pa').disabled = true; const { data, error } = await SB.rpc('validate_promo', { p_code: c, p_package: p.id }); $('#pa').disabled = false;
+    $('#pa').disabled = true; const { data, error } = await SB.rpc('validate_promo_v', { p_code: c, p_package: p.id, p_qty: QTY, p_videos: VID }); $('#pa').disabled = false;
     if (error || !data) { $('#pm').style.color = '#ff6b6b'; $('#pm').textContent = 'تعذر التحقق من الكود'; return base(); }
     if (!data.ok) { $('#pm').style.color = '#ff6b6b'; $('#pm').textContent = PERR[data.error] || 'كود الخصم غير صالح'; return base(); }
     PR = data; TYPED = c; $('#pm').style.color = '#37e08f'; $('#pm').textContent = data.source === 'account' ? 'خصم حسابك أكبر من الكود، وتم تطبيقه تلقائيًا' : 'تم تطبيق الكود'; drawPrice();
@@ -407,7 +483,7 @@ function viewOrderForm(sid, pid) {
   $('#f').onsubmit = async (e) => {
     e.preventDefault(); const b = $('#b'); b.disabled = true; const vals = Object.fromEntries(new FormData(e.target));
     const code = $('#promo').value.trim(); if (code && code !== TYPED) { toast('اضغط تطبيق للتحقق من كود الخصم أو امسحه', true); b.disabled = false; return; }
-    const { data, error } = await SB.rpc('create_order', { p_package: p.id, p_fields: vals, p_promo: code && code === TYPED ? code : null });
+    const { data, error } = await SB.rpc('create_order', { p_package: p.id, p_fields: vals, p_promo: code && code === TYPED ? code : null, p_quantity: QTY, p_videos: VID });
     if (error) { toast(/promo_service_not_eligible/.test(error.message) ? 'هذا الكود لا ينطبق على هذه الخدمة' : /promo_/.test(error.message) ? 'كود الخصم لم يعد صالحًا' : 'تعذر إنشاء الطلب: ' + error.message, true); b.disabled = false; return; }
     location.hash = '#/pay/' + data.id;
   };
@@ -454,8 +530,17 @@ async function viewTickets() {
   refreshUnread();
   app.innerHTML = `<div class="hd"><a class="ib" href="#/">${ic('back')}</a><h1>الشكاوى والاستفسارات</h1></div>
   <div class="card"><b style="font-size:14px">شكوى أو استفسار جديد</b><div class="sub" style="margin:6px 0">اكتب مشكلتك أو سؤالك وهنرد عليك هنا.</div><textarea class="in" id="tnew" rows="3" placeholder="اكتب رسالتك…"></textarea><button class="btn" id="tgo" style="margin-top:10px">إرسال</button></div>
-  ${(data || []).map((t) => `<a class="row" href="#/ticket/${t.id}"><div class="t">${esc((t.last_body || '').slice(0, 70))}${Number(t.unread) > 0 ? '<span class="resdot" title="رد جديد"></span>' : ''}<em>${num(dt(t.updated_at))}</em></div><div class="p">${ic('back', 16)}</div></a>`).join('') || '<div class="empty">لا توجد شكاوى بعد</div>'}`;
+  ${(data || []).map((t) => `<a class="row" href="#/ticket/${t.id}"><div class="t">${esc((t.last_body || '').slice(0, 70))}${Number(t.unread) > 0 ? '<span class="resdot" title="رد جديد"></span>' : ''}<em>${num(dt(t.updated_at))}</em></div><div class="p">${ic('back', 16)}</div></a>`).join('') || '<div class="empty">لا توجد شكاوى بعد</div>'}
+  ${(data || []).length ? `<button class="btn o s" id="tdel" type="button" style="margin-top:16px;width:100%">حذف كل الشكاوى</button><div class="hint" style="text-align:center">هيحذف كل الشكاوى اللي أرسلتها نهائيًا.</div>` : ''}`;
   const go = $('#tgo'); if (go) go.onclick = async () => { const v = $('#tnew').value.trim(); if (!v) return; go.disabled = true; const { data: tid, error } = await SB.rpc('ticket_send', { p_body: v, p_ticket: null }); if (error) { go.disabled = false; return toast('تعذر إرسال الرسالة', true); } location.hash = '#/ticket/' + tid; };
+  const del = $('#tdel'); if (del) del.onclick = async () => {
+    if (!confirm('هل تريد حذف كل الشكاوى؟ لا يمكن الرجوع بعد الحذف.')) return;
+    del.disabled = true;
+    const { data: n, error } = await SB.rpc('ticket_delete_all');
+    if (error) { del.disabled = false; return toast('تعذر الحذف، جرّب تاني', true); }
+    toast('تم حذف ' + num(n || 0) + ' شكوى');
+    await viewTickets();
+  };
 }
 async function viewTicket(id) {
   navBar('tickets');
@@ -468,8 +553,8 @@ async function viewTicket(id) {
 }
 async function viewOrders() {
   navBar('orders'); SUPPORT_CTX = '';
-  const { data } = await SB.from('orders').select('id,order_no,service_name_ar,package_name_ar,total,status,created_at,result_state,result_seen').order('created_at', { ascending: false });
-  app.innerHTML = `<div class="hd"><a class="ib" href="#/">${ic('back')}</a><h1>طلباتي</h1></div>${(data || []).map((o) => `<a class="row" href="#/order/${o.id}"><div class="t">${esc(o.service_name_ar)} – ${esc(o.package_name_ar)}${o.result_seen === false ? '<span class="resdot" title="فيه تحديث على الطلب"></span>' : ''}<em>${num(o.order_no)} · ${num(dt(o.created_at))}</em>${badge(o.status)}</div><div class="p">${money(o.total)}</div></a>`).join('') || '<div class="empty">لا توجد طلبات بعد</div>'}`;
+  const { data } = await SB.from('orders').select('id,order_no,service_name_ar,package_name_ar,total,status,created_at,result_state,result_seen,qty,qty_label,videos').order('created_at', { ascending: false });
+  app.innerHTML = `<div class="hd"><a class="ib" href="#/">${ic('back')}</a><h1>طلباتي</h1></div>${(data || []).map((o) => `<a class="row" href="#/order/${o.id}"><div class="t">${esc(o.service_name_ar)} – ${esc(o.package_name_ar)}${o.videos > 1 ? ` <i class="pk-u">× ${num(o.videos)} فيديو × ${num(o.qty)} دقيقة</i>` : o.qty > 1 ? ` <i class="pk-u">× ${num(o.qty)} ${esc(o.qty_label || '')}</i>` : ''}${o.result_seen === false ? '<span class="resdot" title="فيه تحديث على الطلب"></span>' : ''}<em>${num(o.order_no)} · ${num(dt(o.created_at))}</em>${badge(o.status)}</div><div class="p">${money(o.total)}</div></a>`).join('') || '<div class="empty">لا توجد طلبات بعد</div>'}`;
 }
 let tick = null;
 async function viewOrder(id) {
@@ -478,7 +563,7 @@ async function viewOrder(id) {
   let DL = null; try { const { data } = await SB.rpc('order_delivery', { p_order: id }); DL = data && data[0]; } catch (e) {}
   const f = o.field_values || {};
   app.innerHTML = `<div class="hd"><a class="ib" href="#/orders">${ic('back')}</a><h1>تفاصيل الطلب</h1></div>
-  <div class="card"><div class="kv"><span>رقم الطلب</span><span>${num(o.order_no)}</span></div><div class="kv"><span>الحالة</span><span>${badge(o.status)}</span></div><div class="kv"><span>الخدمة</span><span>${esc(o.service_name_ar)}</span></div><div class="kv"><span>الباقة</span><span>${esc(o.package_name_ar)}</span></div>${Object.entries(f).map(([k, v]) => `<div class="kv"><span>${esc(k)}</span><span>${num(v)}</span></div>`).join('')}${Number(o.discount) > 0 ? `<div class="kv"><span>${o.discount_source === 'account' ? 'خصم حسابك' : 'كود الخصم ' + esc(o.promo_code)}</span><span>- ${money(o.discount)}</span></div>` : ''}<div class="kv"><span>المبلغ</span><span>${money(o.total)}</span></div><div class="kv"><span>تاريخ الطلب</span><span>${num(dt(o.created_at))}</span></div></div>
+  <div class="card"><div class="kv"><span>رقم الطلب</span><span>${num(o.order_no)}</span></div><div class="kv"><span>الحالة</span><span>${badge(o.status)}</span></div><div class="kv"><span>الخدمة</span><span>${esc(o.service_name_ar)}</span></div><div class="kv"><span>الباقة</span><span>${esc(o.package_name_ar)}</span></div>${o.videos > 1 ? `<div class="kv"><span>عدد الفيديوهات</span><span>${num(o.videos)} فيديو</span></div><div class="kv"><span>عدد الدقائق لكل فيديو</span><span>${num(o.qty)} دقيقة</span></div>` : o.qty > 1 ? `<div class="kv"><span>الكمية</span><span>${num(o.qty)} ${esc(o.qty_label || '')}</span></div>` : ''}${Object.entries(f).map(([k, v]) => `<div class="kv"><span>${esc(k)}</span><span>${num(v)}</span></div>`).join('')}${Number(o.discount) > 0 ? `<div class="kv"><span>${o.discount_source === 'account' ? 'خصم حسابك' : 'كود الخصم ' + esc(o.promo_code)}</span><span>- ${money(o.discount)}</span></div>` : ''}<div class="kv"><span>المبلغ</span><span>${money(o.total)}</span></div><div class="kv"><span>تاريخ الطلب</span><span>${num(dt(o.created_at))}</span></div></div>
   <div class="card"><b style="font-size:14px">محادثة الطلب</b><div id="msgs" class="msgs"><div class="sub">جارٍ التحميل…</div></div><div class="sw" style="margin-top:10px"><input class="in" id="mbody" placeholder="اكتب رسالتك…" autocomplete="off"><button class="btn s" id="msend" type="button">إرسال</button></div></div>
   ${o.result_state && o.result_seen === false ? `<div class="card rescard ${o.result_state === 'completed' ? 'ok' : 'no'}">${o.result_state === 'completed' ? `<b class="resh">${ic('check', 22)} تم تنفيذ طلبك</b><div class="sub">الطلب اكتمل. تقدر تراجع التفاصيل أو تكلمنا لو محتاج حاجة.</div>` : `<b class="resh">${ic('x', 22)} تم رفض إثبات الدفع</b><div class="sub">راجع إثبات الدفع وارفعه تاني، أو كلمنا لو محتاج مساعدة.</div>`}</div>` : ''}
   ${DL ? `<div class="card"><b style="font-size:14px">بيانات حسابك المسلَّم</b><div class="kv"><span>الحساب</span><span class="ltr">${esc(DL.account)}</span></div><div class="kv"><span>كلمة المرور</span><span class="ltr">${esc(DL.password)}</span></div>${DL.note ? `<div class="sub" style="margin-top:8px">${esc(DL.note)}</div>` : ''}<button class="btn o s" id="cpdlv" style="margin-top:10px">${ic('copy', 16)} نسخ بيانات الدخول</button></div>` : ''}
@@ -529,7 +614,7 @@ async function route() {
     if (!p.length) await viewHome();
     else if (p[0] === 'cat') viewCat(p[1]);
     else if (p[0] === 'service') viewService(p[1]);
-    else if (p[0] === 'order' && p.length === 3) viewOrderForm(p[1], p[2]);
+    else if (p[0] === 'order' && p.length >= 3) viewOrderForm(p[1], p[2], p[3], p[4]);
     else if (p[0] === 'order') await viewOrder(p[1]);
     else if (p[0] === 'pay') await viewPay(p[1]);
     else if (p[0] === 'orders') await viewOrders();

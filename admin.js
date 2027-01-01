@@ -114,7 +114,7 @@ async function boot() {
 
 async function vDash() {
   nav('dash'); loading();
-  const { data: o } = await SB.from('orders').select('id,order_no,status,total,created_at,service_name_ar,package_name_ar,package_id,qty,qty_label').order('created_at', { ascending: false });
+  const { data: o } = await SB.from('orders').select('id,order_no,status,total,created_at,service_name_ar,package_name_ar,package_id,qty,qty_label,videos').order('created_at', { ascending: false });
   const { count: cu } = await SB.from('profiles').select('id', { count: 'exact', head: true }).eq('role', 'customer');
   const L = o || [], today = new Date().toDateString();
   const c = (f) => L.filter(f).length;
@@ -141,7 +141,7 @@ async function vDash() {
   <div class="sec"><b>سجل العمليات</b><a href="#/audit">عرض الكل</a></div>`;
   $('#out').onclick = async () => { await SB.auth.signOut(); ME = null; viewLogin(); };
 }
-const orderRow = (o) => `<a class="row" href="#/order/${o.id}"><div class="t"><b>${num(o.order_no)}</b><em>${esc(o.service_name_ar)} - ${esc(o.package_name_ar)}${o.qty > 1 ? ' · ' + num(o.qty) + ' ' + esc(o.qty_label || '') : ''}</em></div><div class="p">${money(o.total)}<br>${badge(o.status)}</div></a>`;
+const orderRow = (o) => `<a class="row" href="#/order/${o.id}"><div class="t"><b>${num(o.order_no)}</b><em>${esc(o.service_name_ar)} - ${esc(o.package_name_ar)}${o.videos > 1 ? ' · ' + num(o.videos) + ' فيديو × ' + num(o.qty) + ' دقيقة' : o.qty > 1 ? ' · ' + num(o.qty) + ' ' + esc(o.qty_label || '') : ''}</em></div><div class="p">${money(o.total)}<br>${badge(o.status)}</div></a>`;
 
 
 function mountAssistant() {
@@ -225,7 +225,7 @@ async function mountAssign(orderId, current) {
 
 async function vOrders(f) { if (f) OFILT = f;
   nav('orders'); markSectionSeen('orders'); loading();
-  const { data } = await SB.from('orders').select('id,order_no,status,total,created_at,service_name_ar,package_name_ar,qty,qty_label').order('created_at', { ascending: false });
+  const { data } = await SB.from('orders').select('id,order_no,status,total,created_at,service_name_ar,package_name_ar,qty,qty_label,videos').order('created_at', { ascending: false });
   const fl = [['all', 'الكل'], ['proof_submitted', 'مراجعة الدفع'], ['awaiting_payment', 'بانتظار الدفع'], ['payment_confirmed', 'تم تأكيد الدفع'], ['in_progress', 'جاري التنفيذ'], ['completed', 'مكتمل'], ['cancelled', 'ملغي']];
   let UNR = {};
   try { const { data: ur } = await SB.rpc('order_msg_unread_admin'); (ur || []).forEach((r) => (UNR[r.order_id] = Number(r.unread))); } catch (e) {}
@@ -257,7 +257,7 @@ async function vOrder(id) {
   app.innerHTML = `${head('تفاصيل الطلب', '#/orders')}
   <div class="card"><div class="kv"><span>رقم الطلب</span><span>${num(o.order_no)}</span></div><div class="kv"><span>الحالة</span><span>${badge(o.status)}</span></div>
   <div class="kv"><span>الخدمة</span><span>${esc(o.service_name_ar)}</span></div><div class="kv"><span>الباقة</span><span>${esc(o.package_name_ar)}</span></div>
-  ${o.qty > 1 ? `<div class="kv"><span>الكمية</span><span>${num(o.qty)} ${esc(o.qty_label || '')}</span></div>` : ''}
+  ${o.videos > 1 ? `<div class="kv"><span>عدد الفيديوهات</span><span>${num(o.videos)} فيديو</span></div><div class="kv"><span>عدد الدقائق لكل فيديو</span><span>${num(o.qty)} دقيقة</span></div>` : o.qty > 1 ? `<div class="kv"><span>الكمية</span><span>${num(o.qty)} ${esc(o.qty_label || '')}</span></div>` : ''}
   ${Number(o.discount) > 0 ? `<div class="kv"><span>السعر قبل الكود</span><span>${money(o.price)}</span></div><div class="kv"><span>${o.discount_source === 'account' ? 'خصم الحساب' : 'كود الخصم ' + esc(o.promo_code)}</span><span>- ${money(o.discount)}</span></div>` : ''}<div class="kv"><span>الإجمالي</span><span>${money(o.total)}</span></div><div class="kv"><span>تاريخ الطلب</span><span>${num(dt(o.created_at))}</span></div>
   ${o.due_at ? `<div class="kv"><span>موعد التنفيذ المتوقع</span><span>${num(dt(o.due_at))}</span></div>` : ''}</div>
   <div class="card"><b>العميل</b><div class="kv"><span>الاسم</span><span>${esc(u?.full_name)}</span></div><div class="kv"><span>الهاتف</span><span>${num(u?.phone)}</span></div><div class="kv"><span>البريد</span><span class="ltr">${esc(u?.email)}</span></div></div>

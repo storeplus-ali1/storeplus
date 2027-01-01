@@ -13,6 +13,7 @@ const money = (v) => `${num(Number(v).toLocaleString('en-US', { maximumFractionD
 const dt = (s) => s ? new Date(s).toLocaleString('en-GB', { hour12: false, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
 
 const STATUS = {
+  awaiting_quote: ['بانتظار التسعير', 'w'],
   awaiting_payment: ['في انتظار الدفع', 'w'],
   proof_submitted: ['في انتظار مراجعة الدفع', 'w'],
   payment_confirmed: ['تم تأكيد الدفع', 'g'],
