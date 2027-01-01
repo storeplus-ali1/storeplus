@@ -17,7 +17,24 @@ async function refreshAdminBadges() {
   nav(cur);
 }
 async function markRead(prefix, id) {
-  try { await SB.from('notifications').update({ read: true }).eq('user_id', ME.id).eq('read', false).eq('url', prefix + id); } catch (e) {}
+  try {
+    const q = SB.from('notifications').update({ read: true }).eq('user_id', ME.id).eq('read', false);
+    if (prefix === '#/order/') await q.or('order_id.eq.' + id + ',url.like.%' + id + '%');
+    else await q.like('url', '%' + id + '%');
+  } catch (e) {}
+  refreshAdminBadges();
+}
+// clear a whole section when its screen is opened: only rows already there when he walked in
+async function markSectionSeen(kind) {
+  if (!ME) return;
+  try {
+    let q = SB.from('notifications').select('id').eq('user_id', ME.id).eq('read', false).limit(500);
+    if (kind === 'orders') q = q.or('type.in.(admin_new_order,admin_receipt,admin_order_msg),order_id.not.is.null');
+    else if (kind === 'tickets') q = q.eq('type', 'admin_ticket');
+    const { data } = await q;
+    const ids = (data || []).map((r) => r.id);
+    if (ids.length) await SB.from('notifications').update({ read: true }).in('id', ids);
+  } catch (e) {}
   refreshAdminBadges();
 }
 function nav(a) {
@@ -97,7 +114,7 @@ async function boot() {
 
 async function vDash() {
   nav('dash'); loading();
-  const { data: o } = await SB.from('orders').select('id,order_no,status,total,created_at,service_name_ar,package_name_ar,package_id').order('created_at', { ascending: false });
+  const { data: o } = await SB.from('orders').select('id,order_no,status,total,created_at,service_name_ar,package_name_ar,package_id,qty,qty_label').order('created_at', { ascending: false });
   const { count: cu } = await SB.from('profiles').select('id', { count: 'exact', head: true }).eq('role', 'customer');
   const L = o || [], today = new Date().toDateString();
   const c = (f) => L.filter(f).length;
@@ -124,7 +141,7 @@ async function vDash() {
   <div class="sec"><b>سجل العمليات</b><a href="#/audit">عرض الكل</a></div>`;
   $('#out').onclick = async () => { await SB.auth.signOut(); ME = null; viewLogin(); };
 }
-const orderRow = (o) => `<a class="row" href="#/order/${o.id}"><div class="t"><b>${num(o.order_no)}</b><em>${esc(o.service_name_ar)} - ${esc(o.package_name_ar)}</em></div><div class="p">${money(o.total)}<br>${badge(o.status)}</div></a>`;
+const orderRow = (o) => `<a class="row" href="#/order/${o.id}"><div class="t"><b>${num(o.order_no)}</b><em>${esc(o.service_name_ar)} - ${esc(o.package_name_ar)}${o.qty > 1 ? ' · ' + num(o.qty) + ' ' + esc(o.qty_label || '') : ''}</em></div><div class="p">${money(o.total)}<br>${badge(o.status)}</div></a>`;
 
 
 function mountAssistant() {
@@ -207,8 +224,8 @@ async function mountAssign(orderId, current) {
 }
 
 async function vOrders(f) { if (f) OFILT = f;
-  nav('orders'); loading();
-  const { data } = await SB.from('orders').select('id,order_no,status,total,created_at,service_name_ar,package_name_ar').order('created_at', { ascending: false });
+  nav('orders'); markSectionSeen('orders'); loading();
+  const { data } = await SB.from('orders').select('id,order_no,status,total,created_at,service_name_ar,package_name_ar,qty,qty_label').order('created_at', { ascending: false });
   const fl = [['all', 'الكل'], ['proof_submitted', 'مراجعة الدفع'], ['awaiting_payment', 'بانتظار الدفع'], ['payment_confirmed', 'تم تأكيد الدفع'], ['in_progress', 'جاري التنفيذ'], ['completed', 'مكتمل'], ['cancelled', 'ملغي']];
   let UNR = {};
   try { const { data: ur } = await SB.rpc('order_msg_unread_admin'); (ur || []).forEach((r) => (UNR[r.order_id] = Number(r.unread))); } catch (e) {}
@@ -240,6 +257,7 @@ async function vOrder(id) {
   app.innerHTML = `${head('تفاصيل الطلب', '#/orders')}
   <div class="card"><div class="kv"><span>رقم الطلب</span><span>${num(o.order_no)}</span></div><div class="kv"><span>الحالة</span><span>${badge(o.status)}</span></div>
   <div class="kv"><span>الخدمة</span><span>${esc(o.service_name_ar)}</span></div><div class="kv"><span>الباقة</span><span>${esc(o.package_name_ar)}</span></div>
+  ${o.qty > 1 ? `<div class="kv"><span>الكمية</span><span>${num(o.qty)} ${esc(o.qty_label || '')}</span></div>` : ''}
   ${Number(o.discount) > 0 ? `<div class="kv"><span>السعر قبل الكود</span><span>${money(o.price)}</span></div><div class="kv"><span>${o.discount_source === 'account' ? 'خصم الحساب' : 'كود الخصم ' + esc(o.promo_code)}</span><span>- ${money(o.discount)}</span></div>` : ''}<div class="kv"><span>الإجمالي</span><span>${money(o.total)}</span></div><div class="kv"><span>تاريخ الطلب</span><span>${num(dt(o.created_at))}</span></div>
   ${o.due_at ? `<div class="kv"><span>موعد التنفيذ المتوقع</span><span>${num(dt(o.due_at))}</span></div>` : ''}</div>
   <div class="card"><b>العميل</b><div class="kv"><span>الاسم</span><span>${esc(u?.full_name)}</span></div><div class="kv"><span>الهاتف</span><span>${num(u?.phone)}</span></div><div class="kv"><span>البريد</span><span class="ltr">${esc(u?.email)}</span></div></div>
@@ -272,6 +290,7 @@ async function vOrder(id) {
 }
 
 async function vTickets() {
+  markSectionSeen('tickets');
   nav('tickets'); loading();
   const { data } = await SB.rpc('admin_tickets');
   app.innerHTML = `${head('الشكاوى والاستفسارات')}` + ((data || []).map((t) => `<a class="row" href="#/ticket/${t.id}"><div class="t"><b>${esc(t.name || 'عميل')}${Number(t.unread) > 0 ? '<span class="msgdot"></span>' : ''}</b><em>${esc((t.last_body || '').slice(0, 60))}</em><span class="sub">${num(t.phone)} · ${num(dt(t.updated_at))}</span></div></a>`).join('') || '<div class="empty">لا توجد شكاوى</div>');
@@ -387,7 +406,7 @@ async function vCustomers() {
 }
 
 async function vNotify() {
-  nav('notify');
+  nav('notify'); markSectionSeen('all');
   const [{ data: logs }, { data: cs }] = await Promise.all([SB.from('broadcasts').select('*').order('created_at', { ascending: false }).limit(30), SB.from('profiles').select('id,full_name,phone').eq('role', 'customer').order('full_name')]);
   app.innerHTML = `${head('مركز الإشعارات')}
   <div class="card"><h2>إرسال إشعار جديد</h2>
