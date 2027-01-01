@@ -239,19 +239,28 @@ async function vOrders(f) { if (f) OFILT = f;
   $('#q').oninput = (e) => { const v = e.target.value.trim().toLowerCase(); $('#ol').innerHTML = (data || []).filter((o) => o.order_no.toLowerCase().includes(v)).map(orderRow).join('') || '<div class="empty">لا نتائج</div>'; };
   draw();
 }
+const arQty = (n, one, two, few) => (Number(n) === 1 ? one : Number(n) === 2 ? two : Number(n) >= 3 && Number(n) <= 10 ? few : one);
+const withTimeout = (pr, ms) => Promise.race([pr, new Promise((r) => setTimeout(() => r(null), ms))]);
 async function vOrder(id) {
   nav('orders'); loading();
   markRead('#/order/', id);
-  const { data: o } = await SB.from('orders').select('*').eq('id', id).single();
-  if (!o) return (location.hash = '#/orders');
-  const [{ data: u }, { data: lg }] = await Promise.all([SB.from('profiles').select('full_name,phone,email').eq('id', o.user_id).single(), SB.from('audit_log').select('*').eq('order_id', id).order('created_at', { ascending: false })]);
+  const oRes = await withTimeout(SB.from('orders').select('*').eq('id', id).single(), 10000);
+  const o = oRes && oRes.data;
+  if (!o) { app.innerHTML = `${head('تفاصيل الطلب', '#/orders')}<div class="card"><b>تعذر تحميل الطلب</b><div class="sub" style="margin-top:6px">الشبكة بطيئة. جرّب تحديث الصفحة.</div><button class="btn" id="oretry" type="button" style="margin-top:10px">إعادة المحاولة</button></div>`; const rb = $('#oretry'); if (rb) rb.onclick = () => vOrder(id); return; }
+  const [uRes, lgRes] = await Promise.all([
+    withTimeout(SB.from('profiles').select('full_name,phone,email').eq('id', o.user_id).single(), 8000),
+    withTimeout(SB.from('audit_log').select('*').eq('order_id', id).order('created_at', { ascending: false }), 8000)
+  ]);
+  const u = uRes && uRes.data; const lg = lgRes && lgRes.data;
   let rurl = '';
-  if (o.receipt_path) { const r = await SB.storage.from('receipts').createSignedUrl(o.receipt_path, 600); rurl = r.data?.signedUrl || ''; }
-  const fv = Object.entries(o.field_values || {});
+  if (o.receipt_path) { try { const r = await withTimeout(SB.storage.from('receipts').createSignedUrl(o.receipt_path, 3600), 6000); rurl = (r && r.data && r.data.signedUrl) || ''; } catch (e) { rurl = ''; } }
+  const SVO = SVCS.find((x) => x.id == o.service_id);
+  const LBL = Object.fromEntries(((SVO && SVO.fields) || []).map((x) => [x.key, x.label_ar]));
+  const fv = Object.entries(o.field_values || {}).map(([k, v]) => [LBL[k] || k, v]);
   const BAL = Math.max(0, Number(o.total) - Number(o.paid_amount || 0));
   const act = [];
   if (o.status === 'proof_submitted') act.push(`<div class="sw"><button class="btn" id="ok">تأكيد الدفع</button><button class="btn r" id="no">رفض الإثبات</button></div>`);
-  if (BAL > 0) act.push(`<div class="card"><b style="color:#ffb020">متبقي على العميل ${money(BAL)}</b><div class="sub" style="margin-top:6px">لا يمكن بدء التنفيذ أو تسليم الطلب قبل سداد المتبقي وتأكيد الإيصال.</div></div>`);
+  if (BAL > 0) act.push(o.receipt_path && o.status === 'proof_submitted' && !Number(o.paid_amount) ? `<div class="card"><b style="color:#ffb020">العميل رفع إيصال ${money(o.total)} — أكّده من فوق</b><div class="sub" style="margin-top:6px">بعد تأكيد الإيصال يتحول المبلغ للمدفوع، وتقدر تحدد السعر النهائي وتحصّل الباقي.</div></div>` : `<div class="card"><b style="color:#ffb020">متبقي على العميل ${money(BAL)}</b><div class="sub" style="margin-top:6px">لا يمكن بدء التنفيذ أو تسليم الطلب قبل سداد المتبقي وتأكيد الإيصال.</div></div>`);
   else {
     if (o.status === 'payment_confirmed') act.push(`<button class="btn" id="st1" data-s="in_progress">بدء التنفيذ</button>`);
     if (['payment_confirmed', 'in_progress'].includes(o.status)) act.push(`<button class="btn" id="st2" data-s="completed" style="margin-top:8px">تم التنفيذ</button>`);
@@ -261,12 +270,12 @@ async function vOrder(id) {
   app.innerHTML = `${head('تفاصيل الطلب', '#/orders')}
   <div class="card"><div class="kv"><span>رقم الطلب</span><span>${num(o.order_no)}</span></div><div class="kv"><span>الحالة</span><span>${badge(o.status)}</span></div>
   <div class="kv"><span>الخدمة</span><span>${esc(o.service_name_ar)}</span></div><div class="kv"><span>الباقة</span><span>${esc(o.package_name_ar)}</span></div>
-  ${o.videos > 1 ? `<div class="kv"><span>عدد الفيديوهات</span><span>${num(o.videos)} فيديو</span></div><div class="kv"><span>عدد الدقائق لكل فيديو</span><span>${num(o.qty)} دقيقة</span></div>` : o.qty > 1 ? `<div class="kv"><span>الكمية</span><span>${num(o.qty)} ${esc(o.qty_label || '')}</span></div>` : ''}
+  ${o.videos > 1 ? `<div class="kv"><span>عدد الفيديوهات</span><span>${num(o.videos)} ${arQty(o.videos, 'فيديو', 'فيديوهان', 'فيديوهات')}</span></div><div class="kv"><span>عدد الدقائق لكل فيديو</span><span>${num(o.qty)} ${arQty(o.qty, 'دقيقة', 'دقيقتان', 'دقائق')}</span></div>` : o.qty > 1 ? `<div class="kv"><span>الكمية</span><span>${num(o.qty)} ${o.qty_label === 'دقيقة' ? arQty(o.qty, 'دقيقة', 'دقيقتان', 'دقائق') : esc(o.qty_label || '')}</span></div>` : ''}
   ${Number(o.discount) > 0 ? `<div class="kv"><span>السعر قبل الكود</span><span>${money(o.price)}</span></div><div class="kv"><span>${o.discount_source === 'account' ? 'خصم الحساب' : 'كود الخصم ' + esc(o.promo_code)}</span><span>- ${money(o.discount)}</span></div>` : ''}<div class="kv"><span>الإجمالي</span><span>${money(o.total)}${o.quote_pending ? ' <span class="badge w">سعر مبدئي</span>' : ''}</span></div>${Number(o.paid_amount) > 0 ? `<div class="kv"><span>المدفوع</span><span style="color:#37e08f">${money(o.paid_amount)}</span></div><div class="kv"><span>المتبقي</span><span style="color:${BAL > 0 ? '#ffb020' : '#37e08f'}">${money(BAL)}</span></div>` : ''}<div class="kv"><span>تاريخ الطلب</span><span>${num(dt(o.created_at))}</span></div>
   ${o.due_at ? `<div class="kv"><span>موعد التنفيذ المتوقع</span><span>${num(dt(o.due_at))}</span></div>` : ''}</div>
   <div class="card"><b>العميل</b><div class="kv"><span>الاسم</span><span>${esc(u?.full_name)}</span></div><div class="kv"><span>الهاتف</span><span>${num(u?.phone)}</span></div><div class="kv"><span>البريد</span><span class="ltr">${esc(u?.email)}</span></div></div>
   ${fv.length ? `<div class="card"><b>بيانات الطلب</b>${fv.map(([k, v]) => `<div class="kv"><span>${esc(k)}</span><span class="ltr">${esc(v)}</span></div>`).join('')}</div>` : ''}
-  <div class="card"><b>إثبات الدفع</b>${rurl ? `<a href="${esc(rurl)}" target="_blank"><img class="recv" src="${esc(rurl)}" style="margin-top:8px"></a><div class="kv"><span>رقم العملية</span><span>${num(o.payment_ref || '-')}</span></div>` : '<div class="empty">لم يرفع العميل إثبات الدفع بعد</div>'}</div>
+  <div class="card"><b>إثبات الدفع</b>${o.receipt_path ? (rurl ? `<a href="${esc(rurl)}" target="_blank"><img class="recv" src="${esc(rurl)}" style="margin-top:8px"></a><div class="sub" style="margin-top:6px"><a href="${esc(rurl)}" target="_blank" rel="noopener">افتح صورة الإيصال في نافذة جديدة</a></div>` : `<div class="sub" style="margin-top:6px">الإيصال مرفوع بس مش قادر أعرض الصورة دلوقتي.</div><button class="btn s o" id="rlink" type="button">تحديث رابط الإيصال</button>`) + `<div class="kv"><span>رقم العملية</span><span>${num(o.payment_ref || '-')}</span></div>` : '<div class="empty">لم يرفع العميل إثبات الدفع بعد</div>'}</div>
   ${(SVCS.find((x) => x.id == o.service_id) || {}).delivery_required ? `<div class="card"><b>بيانات التسليم للعميل</b>${DL ? `<div class="kv"><span>المحفوظ الآن</span><span class="ltr">${esc(DL.account)} / ${esc(DL.password)}</span></div>` : '<div class="sub">لم تُحفظ بيانات تسليم بعد</div>'}
   <input class="in ltr" id="dacc" placeholder="الحساب أو الإيميل المسلَّم" value="${DL ? esc(DL.account) : ''}">
   <input class="in ltr" id="dpw" placeholder="كلمة المرور المسلَّمة" value="${DL ? esc(DL.password) : ''}">
@@ -290,6 +299,7 @@ async function vOrder(id) {
   if ($('#msend')) $('#msend').onclick = sendMsg;
   $$('.qr').forEach((b) => (b.onclick = () => { $('#mbody').value = b.dataset.q; sendMsg(); }));
   if ($('#dsave')) $('#dsave').onclick = async () => { const ac = $('#dacc').value.trim(), pw = $('#dpw').value; if (!ac || !pw) return toast('اكتب الحساب وكلمة المرور', true); await run(() => SB.rpc('admin_set_delivery', { p_order: id, p_account: ac, p_password: pw }), 'تم حفظ بيانات التسليم'); };
+  if ($('#rlink')) $('#rlink').onclick = async () => { const r = await SB.storage.from('receipts').createSignedUrl(o.receipt_path, 3600); const u2 = r && r.data && r.data.signedUrl; if (u2) window.open(u2, '_blank'); else toast('تعذر فتح الإيصال، جرّب تاني', true); };
   if ($('#nsave')) $('#nsave').onclick = () => { const v = Number($('#ntot').value); if (!(v >= 0)) return toast('اكتب مبلغ صحيح', true); run(() => SB.rpc('admin_set_total', { p_order: id, p_price: v }), 'تم تحديث إجمالي الطلب'); };
   if ($('#ok')) $('#ok').onclick = () => confirm('تأكيد استلام المبلغ وبدء مدة الـ 24 ساعة؟') && run(() => SB.rpc('admin_confirm_payment', { p_order: id }), 'تم تأكيد الدفع');
   if ($('#no')) $('#no').onclick = () => { const n = prompt('سبب الرفض (يظهر للعميل)'); if (n !== null) run(() => SB.rpc('admin_reject_payment', { p_order: id, p_note: n }), 'تم رفض الإثبات'); };
