@@ -6,7 +6,7 @@ const WA_ICO = '<svg viewBox="0 0 32 32" width="30" height="30" fill="#fff"><pat
 
 let NEXT = null; // page to open after sign-in
 const goAuth = (hash, mode) => { NEXT = hash || null; viewAuth(mode || 'login'); };
-const arQty = (n, one, two, few) => (Number(n) === 1 ? one : Number(n) === 2 ? two : Number(n) >= 3 && Number(n) <= 10 ? few : one);
+const arQty = (n, one, two, few) => (Number(n) === 1 ? one : Number(n) === 2 ? one : Number(n) >= 3 && Number(n) <= 10 ? few : one);
 const logoTop = () => `<header class="hdr2"><a class="hdr2-logo" href="#/"><img src="logo.png" alt="متجر بلس"></a><nav class="hdr2-nav"><a href="#/">الرئيسية</a><a href="#/orders">طلباتي</a></nav><div class="hdr2-act"><a class="btn2 ghost hdr-orders" href="#/orders">طلباتي</a>${ME ? `<a class="btn2 ghost hdr-tickets" href="#/tickets">الشكاوى</a><a class="btn2 ghost" href="#/account">حسابي</a>` : `<a class="btn2" id="glogin" href="javascript:goAuth(null,'login')">تسجيل الدخول</a>`}</div></header>`;
 const minPrice = (sid) => { const p = PKGS.filter((x) => x.service_id === sid); return p.length ? Math.min(...p.map((x) => Number(x.price))) : null; };
 const svcCard = (s) => {

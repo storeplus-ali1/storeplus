@@ -239,7 +239,7 @@ async function vOrders(f) { if (f) OFILT = f;
   $('#q').oninput = (e) => { const v = e.target.value.trim().toLowerCase(); $('#ol').innerHTML = (data || []).filter((o) => o.order_no.toLowerCase().includes(v)).map(orderRow).join('') || '<div class="empty">لا نتائج</div>'; };
   draw();
 }
-const arQty = (n, one, two, few) => (Number(n) === 1 ? one : Number(n) === 2 ? two : Number(n) >= 3 && Number(n) <= 10 ? few : one);
+const arQty = (n, one, two, few) => (Number(n) === 1 ? one : Number(n) === 2 ? one : Number(n) >= 3 && Number(n) <= 10 ? few : one);
 const withTimeout = (pr, ms) => Promise.race([pr, new Promise((r) => setTimeout(() => r(null), ms))]);
 async function vOrder(id) {
   nav('orders'); loading();
