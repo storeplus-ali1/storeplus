@@ -273,6 +273,8 @@ async function vOrder(id) {
   <div class="sw" style="margin-top:10px"><input class="in" id="mbody" placeholder="اكتب رسالة للعميل…" autocomplete="off"><button class="btn s" id="msend" type="button">إرسال</button></div>
   <div class="sw" style="margin-top:8px;flex-wrap:wrap;gap:6px">${['الطلب ناقص بيانات','الخدمة مش متاحة دلوقتي','تم التنفيذ','محتاج صورة إيصال أوضح'].map((q) => `<button class="btn s o qr" type="button" data-q="${q}">${q}</button>`).join('')}</div></div>
   <div class="card"><b>سجل الطلب</b>${(lg || []).map((l) => `<div class="kv"><span>${ACTS[l.action] || l.action}</span><span>${num(dt(l.created_at))}</span></div>`).join('') || '<div class="empty">لا توجد عمليات</div>'}</div>
+  <div class="card"><b>تعديل إجمالي الطلب</b><div class="sub" style="margin:4px 0 8px">للطلبات اللي سعرها لسه متحددش (زي المونتاج). العميل يشوف السعر الجديد في طلباته ويدفع.</div>
+  <div class="sw"><input class="in ltr" id="ntot" type="number" min="0" step="any" placeholder="الإجمالي بالجنيه" value="${Number(o.total) > 0 ? o.total : ''}"><button class="btn s" id="nsave" type="button">حفظ السعر</button></div></div>
   ${act.join('')}<button class="btn r" id="odel" style="margin-top:8px">حذف الطلب نهائياً</button>`;
   $('#odel').onclick = async () => { if (!confirm('حذف الطلب ' + o.order_no + ' نهائياً مع إشعاراته وإثبات الدفع؟ لا يمكن التراجع.')) return; const { data: rp, error } = await SB.rpc('admin_delete_order', { p_id: id }); if (error) return toast(error.message, true); if (rp) await SB.storage.from('receipts').remove([rp]); toast('تم حذف الطلب'); location.hash = '#/orders'; };
   const run = async (fn, m) => { const { error } = await fn(); if (error) return toast(error.message, true); toast(m); flushPush(); vOrder(id); };
@@ -284,6 +286,7 @@ async function vOrder(id) {
   if ($('#msend')) $('#msend').onclick = sendMsg;
   $$('.qr').forEach((b) => (b.onclick = () => { $('#mbody').value = b.dataset.q; sendMsg(); }));
   if ($('#dsave')) $('#dsave').onclick = async () => { const ac = $('#dacc').value.trim(), pw = $('#dpw').value; if (!ac || !pw) return toast('اكتب الحساب وكلمة المرور', true); await run(() => SB.rpc('admin_set_delivery', { p_order: id, p_account: ac, p_password: pw }), 'تم حفظ بيانات التسليم'); };
+  if ($('#nsave')) $('#nsave').onclick = () => { const v = Number($('#ntot').value); if (!(v >= 0)) return toast('اكتب مبلغ صحيح', true); run(() => SB.rpc('admin_set_total', { p_order: id, p_price: v }), 'تم تحديث إجمالي الطلب'); };
   if ($('#ok')) $('#ok').onclick = () => confirm('تأكيد استلام المبلغ وبدء مدة الـ 24 ساعة؟') && run(() => SB.rpc('admin_confirm_payment', { p_order: id }), 'تم تأكيد الدفع');
   if ($('#no')) $('#no').onclick = () => { const n = prompt('سبب الرفض (يظهر للعميل)'); if (n !== null) run(() => SB.rpc('admin_reject_payment', { p_order: id, p_note: n }), 'تم رفض الإثبات'); };
   ['st1', 'st2', 'st3'].forEach((k) => $('#' + k) && ($('#' + k).onclick = () => confirm('تأكيد تغيير الحالة؟') && run(() => SB.rpc('admin_set_status', { p_order: id, p_status: $('#' + k).dataset.s }), 'تم تحديث الحالة')));

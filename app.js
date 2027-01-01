@@ -400,6 +400,10 @@ function viewService(id) {
         <div id="pks">${pk.map((p) => `<div class="pk ${SEL.pid === p.id ? 'sel' : ''}" data-id="${p.id}"><span>${esc(p.name_ar)}</span><span class="pk-p">${p.old_price ? `<s>${money(p.old_price)}</s>` : ''}${money(p.price)}${p.pricing === 'per_minute' ? '<i class="pk-u">/ دقيقة</i>' : ''}</span></div>`).join('') || '<div class="empty">لا توجد باقات متاحة حاليًا</div>'}</div>
       </div>
 
+      <div class="card2" id="qbox" hidden><div class="card2-t">مدة الفيديو المطلوب تعديله (بالدقائق)</div>
+        <input class="in ltr" id="qlen" type="number" inputmode="numeric" min="1" max="600" placeholder="مثال: 30">
+        <div class="sub">اكتب مدة الفيديو بالدقائق، والسعر هيتم تحديده بعد مراجعة الطلب وإبلاغك خلال 24 ساعة.</div>
+      </div>
       <div class="card2" id="vidbox" hidden><div class="card2-t">عدد الفيديوهات</div>
         <div class="stepper"><button type="button" id="vmin" aria-label="تقليل عدد الفيديوهات">−</button><b id="vval">1</b><button type="button" id="vmax" aria-label="زيادة عدد الفيديوهات">+</button></div>
       </div>
@@ -433,16 +437,20 @@ function viewService(id) {
   const qtyOf = () => Math.max(1, Math.min(99, SEL.qty || 1));
   const vidOf = () => Math.max(1, Math.min(99, SEL.vid || 1));
   const isVideo = (p) => !!(p && p.pricing === 'per_minute');
+  const isQuote = (p) => !!(p && p.pricing === 'quote');
   const syncSum = () => {
     const p = selPk(), q = qtyOf(), v = isVideo(p) ? vidOf() : 1;
     const a = $('#sm-pk'), b2 = $('#sm-pr'), mv = $('#mval'), mh = $('#mhint'), mt = $('#mtitle'), vb = $('#vidbox'), vv = $('#vval');
+    const qb = $('#qbox'), mbx = $('#minbox');
     if (a) a.textContent = p ? p.name_ar : '—';
-    if (b2) b2.innerHTML = p ? money(Number(p.price) * q * v) : '—';
+    if (b2) b2.innerHTML = p ? (isQuote(p) ? 'يُحدَّد بعد الطلب' : money(Number(p.price) * q * v)) : '—';
     if (mv) mv.textContent = String(q);
     if (vv) vv.textContent = String(v);
     if (vb) vb.hidden = !isVideo(p);
+    if (mbx) mbx.hidden = isQuote(p);
+    if (qb) qb.hidden = !isQuote(p);
     if (mt) mt.textContent = isVideo(p) ? 'عدد الدقائق' : 'الكمية';
-    if (mh) mh.textContent = !p ? '' : isVideo(p) ? `${money(p.price)} × ${q} دقيقة × ${v} فيديو = ${money(Number(p.price) * q * v)}` : `${money(p.price)} × ${q} = ${money(Number(p.price) * q)}`;
+    if (mh) mh.textContent = !p ? '' : isQuote(p) ? 'السعر يُحدَّد بعد مراجعة الطلب، خلال 24 ساعة.' : isVideo(p) ? `${money(p.price)} × ${q} دقيقة × ${v} فيديو = ${money(Number(p.price) * q * v)}` : `${money(p.price)} × ${q} = ${money(Number(p.price) * q)}`;
   };
   syncSum();
   $$('#pks .pk').forEach((e) => (e.onclick = () => { SEL.pid = +e.dataset.id; $$('#pks .pk').forEach((x) => x.classList.toggle('sel', x === e)); syncSum(); }));
@@ -451,29 +459,30 @@ function viewService(id) {
   if (mmax) mmax.onclick = () => { SEL.qty = Math.min(99, qtyOf() + 1); syncSum(); };
   if (vmin) vmin.onclick = () => { SEL.vid = Math.max(1, vidOf() - 1); syncSum(); };
   if (vmax) vmax.onclick = () => { SEL.vid = Math.min(99, vidOf() + 1); syncSum(); };
-  const go = $('#go'); if (go) go.onclick = () => { const p0 = selPk(); const vv = isVideo(p0) ? vidOf() : 1; const h = `#/order/${s.id}/${SEL.pid}/${qtyOf()}/${vv}`; if (!ME) return goAuth(h, 'login'); location.hash = h; };
+  const go = $('#go'); if (go) go.onclick = () => { const p0 = selPk(); const vv = isVideo(p0) ? vidOf() : 1; let q0 = qtyOf(); if (isQuote(p0)) { const raw = parseInt(($('#qlen') || {}).value, 10); if (!raw || raw < 1) return toast('اكتب مدة الفيديو بالدقائق أولًا', true); q0 = Math.min(600, raw); } const h = `#/order/${s.id}/${SEL.pid}/${q0}/${vv}`; if (!ME) return goAuth(h, 'login'); location.hash = h; };
   const hq = $('#hq'); if (hq) hq.oninput = (ev) => { const t = ev.target.value.trim().toLowerCase(); if (t.length < 2) return; const m = SERVICES.find((x) => ((x.name_ar || '') + ' ' + (x.name_en || '')).toLowerCase().includes(t)); if (m) location.hash = '#/service/' + m.id; };
 }
 function viewOrderForm(sid, pid, qty, vids) {
   navBar('home'); const s = SERVICES.find((x) => x.id == sid), p = PKGS.find((x) => x.id == pid); if (!s || !p) return (location.hash = '#/');
   const QTY = Math.max(1, Math.min(99, parseInt(qty || '1', 10) || 1));
   const VID = p.pricing === 'per_minute' ? Math.max(1, Math.min(99, parseInt(vids || '1', 10) || 1)) : 1;
-  const UNIT = Number(p.price), BASE = UNIT * QTY * VID;
+  const QUOTE = p.pricing === 'quote';
+  const UNIT = Number(p.price), BASE = QUOTE ? 0 : UNIT * QTY * VID;
   const UWORD = p.pricing === 'per_minute' ? 'دقيقة' : 'قطعة';
   const fields = s.fields || [];
   app.innerHTML = `<div class="hd"><a class="ib" href="javascript:goBack()">${ic('back')}</a><h1>مراجعة الطلب</h1></div>
-  <form id="f"><div class="card"><div class="kv"><span>الاسم الثلاثي</span><span>${esc(ME.full_name)}</span></div><div class="kv"><span>رقم الهاتف</span><span>${num(ME.phone)}</span></div><div class="kv"><span>الخدمة</span><span>${esc(s.name_ar)}</span></div><div class="kv"><span>الباقة</span><span>${esc(p.name_ar)}</span></div><div class="kv"><span>${p.pricing === 'per_minute' ? 'عدد الفيديوهات' : 'الكمية'}</span><span>${p.pricing === 'per_minute' ? `${VID} فيديو` : `${QTY} ${UWORD}`}</span></div>${p.pricing === 'per_minute' ? `<div class="kv"><span>عدد الدقائق لكل فيديو</span><span>${QTY} دقيقة</span></div>` : ''}</div>
+  <form id="f"><div class="card"><div class="kv"><span>الاسم الثلاثي</span><span>${esc(ME.full_name)}</span></div><div class="kv"><span>رقم الهاتف</span><span>${num(ME.phone)}</span></div><div class="kv"><span>الخدمة</span><span>${esc(s.name_ar)}</span></div><div class="kv"><span>الباقة</span><span>${esc(p.name_ar)}</span></div><div class="kv"><span>${QUOTE ? 'مدة الفيديو' : p.pricing === 'per_minute' ? 'عدد الفيديوهات' : 'الكمية'}</span><span>${QUOTE ? `${QTY} دقيقة` : p.pricing === 'per_minute' ? `${VID} فيديو` : `${QTY} ${UWORD}`}</span></div>${p.pricing === 'per_minute' ? `<div class="kv"><span>عدد الدقائق لكل فيديو</span><span>${QTY} دقيقة</span></div>` : ''}</div>
   <div class="card"><b style="font-size:14px">البيانات المطلوبة للتفعيل</b>${fields.map((f) => `<label class="lbl">${esc(f.label_ar)}</label><input class="in ${f.type === 'text' ? '' : 'ltr'}" name="${esc(f.key)}" type="${f.type === 'email' ? 'email' : f.type === 'tel' ? 'tel' : 'text'}" ${f.required ? 'required' : ''}>`).join('') || '<div class="sub">لا توجد بيانات مطلوبة</div>'}</div>
-  <div class="card"><b style="font-size:14px">كود الخصم</b><div class="sw" style="margin-top:8px"><input class="in ltr" id="promo" placeholder="PROMO" autocapitalize="characters" autocomplete="off" style="text-transform:uppercase"><button type="button" class="btn s o" id="pa">تطبيق</button></div><div id="pm" class="sub" style="margin-top:6px"></div></div>
+  ${QUOTE ? '<div class="card"><b style="font-size:14px">السعر</b><div class="sub" style="margin-top:6px">السعر هيتم تحديده بعد مراجعة الطلب وإبلاغك خلال 24 ساعة، وبعدها تحوّل المبلغ وترفع الإيصال. مش محتاج تدفع أي حاجة دلوقتي.</div></div>' : `<div class="card"><b style="font-size:14px">كود الخصم</b><div class="sw" style="margin-top:8px"><input class="in ltr" id="promo" placeholder="PROMO" autocapitalize="characters" autocomplete="off" style="text-transform:uppercase"><button type="button" class="btn s o" id="pa">تطبيق</button></div><div id="pm" class="sub" style="margin-top:6px"></div></div>`}
   <div class="card" id="pc"></div>
   <div class="sub" style="margin-bottom:10px">سيظهر رقم الطلب بعد الإنشاء.</div><button class="btn" id="b">إنشاء الطلب والانتقال للدفع</button></form>`;
   let PR = null, TYPED = '';
   const PERR = { invalid: 'كود الخصم غير صحيح', expired: 'كود الخصم منتهي', exhausted: 'تم استنفاد هذا الكود', user_limit: 'استخدمت هذا الكود من قبل', min_total: 'الباقة أقل من الحد الأدنى للكود', package_unavailable: 'الباقة غير متاحة', service_not_eligible: 'هذا الكود لا ينطبق على هذه الخدمة' };
-  const drawPrice = () => { const d = PR ? Number(PR.discount) : 0, old = Number(p.old_price || 0) * QTY * VID; $('#pc').innerHTML = `${p.old_price ? `<div class="kv"><span>السعر الأصلي</span><span>${money(old)}</span></div><div class="kv"><span>قيمة الخصم</span><span>- ${money(old - BASE)}</span></div>` : ''}${QTY > 1 || VID > 1 ? `<div class="kv"><span>${p.pricing === 'per_minute' ? `${money(UNIT)} × ${QTY} دقيقة × ${VID} فيديو` : `${money(UNIT)} × ${QTY} ${UWORD}`}</span><span>${money(BASE)}</span></div>` : ''}${PR && d > 0 ? `<div class="kv"><span>${PR.source === 'account' ? 'خصم حسابك' : 'كود الخصم ' + esc(PR.code)}</span><span style="color:#37e08f">- ${money(d)}</span></div>` : ''}<div class="kv"><span>السعر النهائي</span><span style="color:#38d9ff;font-size:16px;font-weight:700">${money(BASE - d)}</span></div><div class="kv"><span>مدة التنفيذ</span><span>${num(SETTINGS.execution_hours || 24)} ساعة بعد تأكيد الدفع</span></div><div class="kv"><span>طريقة الدفع</span><span>Vodafone Cash</span></div>`; };
-  const base = async () => { const { data } = await SB.rpc('validate_promo_v', { p_code: '', p_package: p.id, p_qty: QTY, p_videos: VID }); PR = data && data.ok && Number(data.discount) > 0 ? data : null; drawPrice(); };
+  const drawPrice = () => { if (QUOTE) { $('#pc').innerHTML = `<div class="kv"><span>مدة الفيديو</span><span>${QTY} دقيقة</span></div><div class="kv"><span>السعر</span><span style="color:#38d9ff;font-weight:700">يُحدَّد بعد المراجعة (خلال 24 ساعة)</span></div><div class="kv"><span>طريقة الدفع</span><span>Vodafone Cash بعد تحديد السعر</span></div>`; return; } const d = PR ? Number(PR.discount) : 0, old = Number(p.old_price || 0) * QTY * VID; $('#pc').innerHTML = `${p.old_price ? `<div class="kv"><span>السعر الأصلي</span><span>${money(old)}</span></div><div class="kv"><span>قيمة الخصم</span><span>- ${money(old - BASE)}</span></div>` : ''}${QTY > 1 || VID > 1 ? `<div class="kv"><span>${p.pricing === 'per_minute' ? `${money(UNIT)} × ${QTY} دقيقة × ${VID} فيديو` : `${money(UNIT)} × ${QTY} ${UWORD}`}</span><span>${money(BASE)}</span></div>` : ''}${PR && d > 0 ? `<div class="kv"><span>${PR.source === 'account' ? 'خصم حسابك' : 'كود الخصم ' + esc(PR.code)}</span><span style="color:#37e08f">- ${money(d)}</span></div>` : ''}<div class="kv"><span>السعر النهائي</span><span style="color:#38d9ff;font-size:16px;font-weight:700">${money(BASE - d)}</span></div><div class="kv"><span>مدة التنفيذ</span><span>${num(SETTINGS.execution_hours || 24)} ساعة بعد تأكيد الدفع</span></div><div class="kv"><span>طريقة الدفع</span><span>Vodafone Cash</span></div>`; };
+  const base = async () => { if (QUOTE) { PR = null; return drawPrice(); } const { data } = await SB.rpc('validate_promo_v', { p_code: '', p_package: p.id, p_qty: QTY, p_videos: VID }); PR = data && data.ok && Number(data.discount) > 0 ? data : null; drawPrice(); };
   drawPrice(); base();
-  $('#promo').oninput = () => { $('#pm').textContent = ''; base(); };
-  $('#pa').onclick = async () => {
+  if ($('#promo')) $('#promo').oninput = () => { $('#pm').textContent = ''; base(); };
+  if ($('#pa')) $('#pa').onclick = async () => {
     const c = $('#promo').value.trim(); if (!c) { $('#pm').textContent = ''; return base(); }
     $('#pa').disabled = true; const { data, error } = await SB.rpc('validate_promo_v', { p_code: c, p_package: p.id, p_qty: QTY, p_videos: VID }); $('#pa').disabled = false;
     if (error || !data) { $('#pm').style.color = '#ff6b6b'; $('#pm').textContent = 'تعذر التحقق من الكود'; return base(); }
@@ -482,7 +491,7 @@ function viewOrderForm(sid, pid, qty, vids) {
   };
   $('#f').onsubmit = async (e) => {
     e.preventDefault(); const b = $('#b'); b.disabled = true; const vals = Object.fromEntries(new FormData(e.target));
-    const code = $('#promo').value.trim(); if (code && code !== TYPED) { toast('اضغط تطبيق للتحقق من كود الخصم أو امسحه', true); b.disabled = false; return; }
+    const code = QUOTE ? '' : $('#promo').value.trim(); if (code && code !== TYPED) { toast('اضغط تطبيق للتحقق من كود الخصم أو امسحه', true); b.disabled = false; return; }
     const { data, error } = await SB.rpc('create_order', { p_package: p.id, p_fields: vals, p_promo: code && code === TYPED ? code : null, p_quantity: QTY, p_videos: VID });
     if (error) { toast(/promo_service_not_eligible/.test(error.message) ? 'هذا الكود لا ينطبق على هذه الخدمة' : /promo_/.test(error.message) ? 'كود الخصم لم يعد صالحًا' : 'تعذر إنشاء الطلب: ' + error.message, true); b.disabled = false; return; }
     location.hash = '#/pay/' + data.id;
@@ -494,9 +503,9 @@ async function viewPay(id) {
   SUPPORT_CTX = o.order_no; navBar('orders');
   if (o.result_seen === false) SB.rpc('order_mark_seen', { p_order: id }).catch(() => {});
   app.innerHTML = `<div class="hd"><a class="ib" href="javascript:goBack()">${ic('back')}</a><h1>الدفع عبر Vodafone Cash</h1></div>
-  <div class="card"><div class="kv"><span>الخدمة</span><span>${esc(o.service_name_ar)} – ${esc(o.package_name_ar)}</span></div><div class="kv"><span>رقم الطلب</span><span>${num(o.order_no)}</span></div><div class="sub" style="text-align:center;margin-top:8px">المبلغ المطلوب تحويله</div><div class="big">${money(o.total)}</div></div>
-  <div class="card"><div class="sub">حوّل المبلغ إلى محفظة Vodafone Cash</div><div class="wallet" id="w" style="margin-top:8px"><span class="num">${esc(SETTINGS.wallet_number || '')}</span><span style="color:#38d9ff">${ic('copy')}</span></div><div class="sub" style="font-size:11px;margin-top:10px">1) افتح تطبيق المحفظة وحوّل المبلغ بالضبط. 2) ارجع هنا وارفع صورة الإيصال. 3) اكتب رقم العملية. لا تشارك الرقم السري أو كود OTP مع أحد، ولا يطلبهما التطبيق أبدًا.</div></div>
-  ${o.status === 'awaiting_payment' || o.status === 'proof_submitted' ? `<div class="card"><span class="lbl" style="margin-top:0">صورة إيصال التحويل</span><label class="up" id="up"><input type="file" accept="image/*" id="file" hidden><span id="uph">${ic('upload', 26)}<br>اضغط لرفع صورة الإيصال</span></label><label class="lbl">رقم العملية / الرقم المرجعي</label><input class="in ltr" id="ref" inputmode="numeric" value="${esc(o.payment_ref || '')}"></div><button class="btn" id="send">إرسال إثبات الدفع</button>` : `<div class="card">${badge(o.status)}</div>`}${trustStrip()}`;
+  <div class="card"><div class="kv"><span>الخدمة</span><span>${esc(o.service_name_ar)} – ${esc(o.package_name_ar)}</span></div><div class="kv"><span>رقم الطلب</span><span>${num(o.order_no)}</span></div><div class="sub" style="text-align:center;margin-top:8px">${Number(o.total) > 0 ? 'المبلغ المطلوب تحويله' : 'السعر قيد التحديد'}</div><div class="big">${Number(o.total) > 0 ? money(o.total) : '—'}</div></div>
+  ${Number(o.total) > 0 ? `<div class="card"><div class="sub">حوّل المبلغ إلى محفظة Vodafone Cash</div><div class="wallet" id="w" style="margin-top:8px"><span class="num">${esc(SETTINGS.wallet_number || '')}</span><span style="color:#38d9ff">${ic('copy')}</span></div><div class="sub" style="font-size:11px;margin-top:10px">1) افتح تطبيق المحفظة وحوّل المبلغ بالضبط. 2) ارجع هنا وارفع صورة الإيصال. 3) اكتب رقم العملية. لا تشارك الرقم السري أو كود OTP مع أحد، ولا يطلبهما التطبيق أبدًا.</div></div>` : `<div class="card"><b>السعر قيد التحديد</b><div class="sub" style="margin-top:6px">السعر هيتم تحديده بعد مراجعة الطلب، وهيوصلك خلال 24 ساعة. مش محتاج تحوّل أي مبلغ أو ترفع إيصال دلوقتي.</div></div>`}
+  ${Number(o.total) > 0 && (o.status === 'awaiting_payment' || o.status === 'proof_submitted') ? `<div class="card"><span class="lbl" style="margin-top:0">صورة إيصال التحويل</span><label class="up" id="up"><input type="file" accept="image/*" id="file" hidden><span id="uph">${ic('upload', 26)}<br>اضغط لرفع صورة الإيصال</span></label><label class="lbl">رقم العملية / الرقم المرجعي</label><input class="in ltr" id="ref" inputmode="numeric" value="${esc(o.payment_ref || '')}"></div><button class="btn" id="send">إرسال إثبات الدفع</button>` : `<div class="card">${badge(o.status)}</div>`}${trustStrip()}`;
   $('#w').onclick = () => copyText(SETTINGS.wallet_number);
   let file = null;
   const fi = $('#file');
@@ -563,7 +572,7 @@ async function viewOrder(id) {
   let DL = null; try { const { data } = await SB.rpc('order_delivery', { p_order: id }); DL = data && data[0]; } catch (e) {}
   const f = o.field_values || {};
   app.innerHTML = `<div class="hd"><a class="ib" href="#/orders">${ic('back')}</a><h1>تفاصيل الطلب</h1></div>
-  <div class="card"><div class="kv"><span>رقم الطلب</span><span>${num(o.order_no)}</span></div><div class="kv"><span>الحالة</span><span>${badge(o.status)}</span></div><div class="kv"><span>الخدمة</span><span>${esc(o.service_name_ar)}</span></div><div class="kv"><span>الباقة</span><span>${esc(o.package_name_ar)}</span></div>${o.videos > 1 ? `<div class="kv"><span>عدد الفيديوهات</span><span>${num(o.videos)} فيديو</span></div><div class="kv"><span>عدد الدقائق لكل فيديو</span><span>${num(o.qty)} دقيقة</span></div>` : o.qty > 1 ? `<div class="kv"><span>الكمية</span><span>${num(o.qty)} ${esc(o.qty_label || '')}</span></div>` : ''}${Object.entries(f).map(([k, v]) => `<div class="kv"><span>${esc(k)}</span><span>${num(v)}</span></div>`).join('')}${Number(o.discount) > 0 ? `<div class="kv"><span>${o.discount_source === 'account' ? 'خصم حسابك' : 'كود الخصم ' + esc(o.promo_code)}</span><span>- ${money(o.discount)}</span></div>` : ''}<div class="kv"><span>المبلغ</span><span>${money(o.total)}</span></div><div class="kv"><span>تاريخ الطلب</span><span>${num(dt(o.created_at))}</span></div></div>
+  <div class="card"><div class="kv"><span>رقم الطلب</span><span>${num(o.order_no)}</span></div><div class="kv"><span>الحالة</span><span>${badge(o.status)}</span></div><div class="kv"><span>الخدمة</span><span>${esc(o.service_name_ar)}</span></div><div class="kv"><span>الباقة</span><span>${esc(o.package_name_ar)}</span></div>${o.videos > 1 ? `<div class="kv"><span>عدد الفيديوهات</span><span>${num(o.videos)} فيديو</span></div><div class="kv"><span>عدد الدقائق لكل فيديو</span><span>${num(o.qty)} دقيقة</span></div>` : o.qty > 1 ? `<div class="kv"><span>الكمية</span><span>${num(o.qty)} ${esc(o.qty_label || '')}</span></div>` : ''}${Object.entries(f).map(([k, v]) => `<div class="kv"><span>${esc(k)}</span><span>${num(v)}</span></div>`).join('')}${Number(o.discount) > 0 ? `<div class="kv"><span>${o.discount_source === 'account' ? 'خصم حسابك' : 'كود الخصم ' + esc(o.promo_code)}</span><span>- ${money(o.discount)}</span></div>` : ''}<div class="kv"><span>المبلغ</span><span>${Number(o.total) > 0 ? money(o.total) : 'بانتظار تحديد السعر'}</span></div><div class="kv"><span>تاريخ الطلب</span><span>${num(dt(o.created_at))}</span></div></div>
   <div class="card"><b style="font-size:14px">محادثة الطلب</b><div id="msgs" class="msgs"><div class="sub">جارٍ التحميل…</div></div><div class="sw" style="margin-top:10px"><input class="in" id="mbody" placeholder="اكتب رسالتك…" autocomplete="off"><button class="btn s" id="msend" type="button">إرسال</button></div></div>
   ${o.result_state && o.result_seen === false ? `<div class="card rescard ${o.result_state === 'completed' ? 'ok' : 'no'}">${o.result_state === 'completed' ? `<b class="resh">${ic('check', 22)} تم تنفيذ طلبك</b><div class="sub">الطلب اكتمل. تقدر تراجع التفاصيل أو تكلمنا لو محتاج حاجة.</div>` : `<b class="resh">${ic('x', 22)} تم رفض إثبات الدفع</b><div class="sub">راجع إثبات الدفع وارفعه تاني، أو كلمنا لو محتاج مساعدة.</div>`}</div>` : ''}
   ${DL ? `<div class="card"><b style="font-size:14px">بيانات حسابك المسلَّم</b><div class="kv"><span>الحساب</span><span class="ltr">${esc(DL.account)}</span></div><div class="kv"><span>كلمة المرور</span><span class="ltr">${esc(DL.password)}</span></div>${DL.note ? `<div class="sub" style="margin-top:8px">${esc(DL.note)}</div>` : ''}<button class="btn o s" id="cpdlv" style="margin-top:10px">${ic('copy', 16)} نسخ بيانات الدخول</button></div>` : ''}
