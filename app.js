@@ -396,6 +396,8 @@ function viewService(id) {
 
       <div class="card2"><div class="card2-t">تفاصيل الخدمة</div><p class="muted">${esc(s.description_ar || '')}</p></div>
 
+      ${(s.fields || []).length ? `<div class="card2"><div class="card2-t">هتحتاج تجهّز إيه؟</div><ul class="terms">${(s.fields || []).map((f) => `<li>${esc(f.label_ar)}${f.required ? '' : ' <span class="sub">(اختياري)</span>'}</li>`).join('')}</ul><div class="sub">هتكتبها في خطوة تأكيد الطلب.</div></div>` : ''}
+
       <div class="card2"><div class="card2-t">اختيار الباقة</div>
         <div id="pks">${pk.map((p) => `<div class="pk ${SEL.pid === p.id ? 'sel' : ''}" data-id="${p.id}"><span>${esc(p.name_ar)}</span><span class="pk-p">${p.old_price ? `<s>${money(p.old_price)}</s>` : ''}${money(p.price)}${p.pricing === 'per_minute' ? '<i class="pk-u">/ دقيقة</i>' : ''}${p.pricing === 'quote' ? '<i class="pk-u">سعر مبدئي</i>' : ''}</span></div>`).join('') || '<div class="empty">لا توجد باقات متاحة حاليًا</div>'}</div>
       </div>
